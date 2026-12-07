@@ -18,7 +18,7 @@ For every task, fix, refactor, or feature:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ 1. Discover / Create Issue via Forge MCP (`gitea_list/create_issue`)        │
+│ 1. Discover / Create Issue via forge-client MCP (`gitea_list/create_issue`)        │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 2. Create Issue-Derived Branch: `git checkout -b <type>/issue-<id>-<desc>`   │
 ├─────────────────────────────────────────────────────────────────────────────┤
@@ -28,11 +28,11 @@ For every task, fix, refactor, or feature:
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 5. Push Issue Branch to Gitea `origin` (auto-mirrored to `github`)           │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 6. Open Pull Request via Forge MCP (`gitea_create_pr`)                       │
+│ 6. Open Pull Request via forge-client MCP (`gitea_create_pr`)                       │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 7. Verify CI Quality Gate via Forge MCP (`gitea_wait_for_ci_gate`)           │
+│ 7. Verify CI Quality Gate via forge-client MCP (`gitea_wait_for_ci_gate`)           │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 8. Merge via Forge MCP (`gitea_merge_pr`) -> Auto-Tag `vX.Y.Z` Release CI   │
+│ 8. Merge via forge-client MCP (`gitea_merge_pr`) -> Auto-Tag `vX.Y.Z` Release CI   │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -50,5 +50,5 @@ All working branches MUST strictly adhere to the canonical naming format derived
 
 1. **Never Merge via Local Fast-Forward Push**: Agents must not merge locally and push `main` directly to remotes.
 2. **Never Bypass CI Gates**: All commits and PRs must satisfy CI quality gates verified through `gitea_wait_for_ci_gate` or `gitea_get_commit_statuses`.
-3. **API Merge Endpoint**: All merges MUST be executed via Forge MCP (`gitea_merge_pr`) or `forge pr merge <id> --delete-branch`.
+3. **API Merge Endpoint**: All merges MUST be executed via forge-client MCP (`gitea_merge_pr`) or `forge-client pr merge <id> --delete-branch`.
 4. **Traceability & Automated Tag Release**: This ensures Gitea automatically marks the PR as merged, attaches all CI workflow logs to the PR, auto-closes the linked issue, and triggers `auto-tag-release` in `.gitea/workflows/auto-tag-release.yaml` to cut the release tag `vX.Y.Z` and publish distribution assets.
