@@ -8,7 +8,7 @@ trigger: always_on
 2. **Zero Bypasses**: Never use `--no-verify`, `--skip-checks`, or disable linter/compiler warnings.
 3. **Vite Plus Toolchain Standard**:
    - Always execute package scripts and toolchain operations exclusively via **`vp`** (`vp run <task>`, `vp test`, `vp check`, `vp fmt`, `vp lint`, `vp dev`, `vp build`, `vp outdated`, `vp hooks`).
-   - Never use `vp run`, `npm`, `yarn`, `pnpm`, or `deno` for script execution or toolchain management.
+   - Never use `bun run`, `npm`, `yarn`, `pnpm`, or `deno` for script execution or toolchain management.
    - **Standalone Script Invocation**: When executing standalone script files directly from disk, use **`bun <script-path>`** (e.g., `bun scripts/verify.ts`). Never run `vp <script-path>`.
 4. **Vite Plus Linter & Formatter (`oxfmt` & `oxlint`)**:
    - Use `vp fmt`, `vp lint`, and `vp check` exclusively for all JS, TS, JSX, TSX, JSON, Markdown, CSS, and HTML formatting and linting.

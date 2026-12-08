@@ -16,7 +16,7 @@ Health check endpoint for monitoring and studio readiness.
 {
   "status": "ok",
   "service": "CDDM Studio",
-  "version": "4.1.0"
+  "version": "4.15.0"
 }
 ```
 
@@ -703,6 +703,11 @@ Executes terminal clone detection with configurable reporters.
 | `--cache-dir`        |       | `PathBuf`                        | None      | Custom path for persistent redb cache database   |
 | `--no-cache`         |       | `bool`                           | `false`   | Bypass persistent disk cache                     |
 | `--clear-cache`      |       | `bool`                           | `false`   | Clear existing cache database before scanning    |
+| `--detail`           |       | `compact\|summary\|full`         | `compact` | Response verbosity / projection level            |
+| `--top`              |       | `usize`                          | None      | Limit returned clone pairs/clusters to top N     |
+| `--fields`           |       | `String[]`                       | None      | Explicit whitelist of projected JSON fields      |
+| `--max-bytes`        |       | `usize`                          | `16384`   | Hard output byte budget cap before truncation    |
+| `--file-glob`        |       | `String`                         | None      | Filter clone output by file path glob pattern    |
 
 ### Command: `cddm diff <BASE_REF> [TARGET_REF]`
 
@@ -1034,16 +1039,17 @@ Extracts duplicate code fragments into a dedicated shared crate, package, or mod
 
 ### Resources
 
-| URI                                      | MIME Type          | Description                                                                     |
-| :--------------------------------------- | :----------------- | :------------------------------------------------------------------------------ |
-| `cddm://workspace/health`                | `application/json` | Real-time DRY Health Index, file metrics, and language stats.                   |
-| `cddm://workspace/clones`                | `application/json` | Registry of active duplicate code clones across files.                          |
-| `cddm://workspace/clusters`              | `application/json` | Disjoint-set partitioned N-way clone equivalence clusters.                      |
-| `cddm://workspace/timeline`              | `application/json` | Historical commit snapshots, DRY trajectory, and churn metrics.                 |
-| `cddm://workspace/suppressions`          | `application/json` | Active `.cddmignore` glob patterns and category filters.                        |
-| `cddm://workspace/policies`              | `application/json` | Active `.cddmrules.toml` boundary and anti-duplication rules.                   |
-| `cddm://workspace/semantic_graph`        | `application/json` | Control Flow and Program Dependence Graph structural metadata.                  |
-| `cddm://workspace/cross_language_clones` | `application/json` | Cross-language semantic clone pairs detected across different languages via WL. |
+| URI                                      | MIME Type          | Description                                                                       |
+| :--------------------------------------- | :----------------- | :-------------------------------------------------------------------------------- |
+| `cddm://workspace/health`                | `application/json` | Real-time DRY Health Index, file metrics, and language stats.                     |
+| `cddm://workspace/clones`                | `application/json` | Registry of active duplicate code clones across files.                            |
+| `cddm://workspace/clusters`              | `application/json` | Disjoint-set partitioned N-way clone equivalence clusters.                        |
+| `cddm://workspace/timeline`              | `application/json` | Historical commit snapshots, DRY trajectory, and churn metrics.                   |
+| `cddm://workspace/suppressions`          | `application/json` | Active `.cddmignore` glob patterns and category filters.                          |
+| `cddm://workspace/policies`              | `application/json` | Active `.cddmrules.toml` boundary and anti-duplication rules.                     |
+| `cddm://workspace/semantic_graph`        | `application/json` | Control Flow and Program Dependence Graph structural metadata.                    |
+| `cddm://workspace/cross_language_clones` | `application/json` | Cross-language semantic clone pairs detected across different languages via WL.   |
+| `cddm://agent-guide`                     | `text/markdown`    | Agent-First Tooling Guide covering compact projections, `max_bytes`, and `_meta`. |
 
 ### Prompts
 
