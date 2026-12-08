@@ -5,6 +5,16 @@ All notable changes to **CDDM** (_Code De-Duplication Meister_) will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.15.0] - 2026-12-08
+
+### Features
+
+- **projection**: enforce agent-first compact projections and byte budgets (`d5c0383`)
+
+### Tooling & Maintenance
+
+- **workflow**: migrate workspace rules and CLI refs to forge-client and infra (`ad76b5b`)
+
 ## [4.14.0] - 2026-11-27
 
 ### Features
