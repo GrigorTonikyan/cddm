@@ -13,7 +13,7 @@ DA:2,150
 end_of_record
 `;
 
-  it("should correlate coverage report content with duplicate clones", async () => {
+  it("should correlate coverage report content in compact mode by default", async () => {
     const res = await executeTool("cddm_correlate_coverage", {
       report_content: sampleLcov,
       format: "lcov",
@@ -27,18 +27,23 @@ end_of_record
       test_gap_clones: "number",
       hot_path_clones: "number",
       total_runtime_hits: "number",
-      metrics: "array",
+      top_metrics: "array",
+      _meta: "object",
     });
+    expect(res.summary_mode).toBe(true);
+    expect(res._meta.detail).toBe("compact");
   });
 
-  it("should filter by min_hits and dead_code_only", async () => {
+  it("should filter by min_hits and dead_code_only with detail='full'", async () => {
     const res = await executeTool("cddm_correlate_coverage", {
       report_content: sampleLcov,
       dead_code_only: true,
+      detail: "full",
     });
 
     expect(res).toBeDefined();
     expect(Array.isArray(res.metrics)).toBe(true);
+    expect(res._meta.detail).toBe("full");
   });
 
   it("should reject invocation when non-existent report_path is provided", async () => {

@@ -189,17 +189,70 @@ pub fn make_json_payload_response<T: serde::Serialize>(
 /// to conserve AI agent context tokens.
 pub fn is_summary_requested(args: Option<&serde_json::Value>) -> bool {
     let summary_only = args
-        .and_then(|a| a.get("summary_only"))
+        .and_then(|a| a.get(mcp_tools::PARAM_SUMMARY_ONLY))
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
-    let detail_level = args
-        .and_then(|a| a.get("detail_level"))
+    let detail = args
+        .and_then(|a| {
+            a.get(mcp_tools::PARAM_DETAIL)
+                .or_else(|| a.get(mcp_tools::PARAM_DETAIL_LEVEL))
+        })
         .and_then(|v| v.as_str())
         .map(|s| s.to_lowercase());
 
-    summary_only
-        || detail_level.as_deref() == Some("compact")
-        || detail_level.as_deref() == Some("summary")
+    summary_only || detail.as_deref() == Some("compact") || detail.as_deref() == Some("summary")
+}
+
+/// Parses agent-first projection, byte-budget, and pinpoint filter parameters from MCP tool args.
+pub fn parse_projection_options(
+    args: Option<&serde_json::Value>,
+    default_detail: cddm_core::DetailLevel,
+) -> Result<cddm_core::ProjectionOptions, String> {
+    let detail_raw = args
+        .and_then(|a| {
+            a.get(mcp_tools::PARAM_DETAIL)
+                .or_else(|| a.get(mcp_tools::PARAM_DETAIL_LEVEL))
+        })
+        .and_then(|v| v.as_str());
+    let summary_only = get_bool_arg(args, mcp_tools::PARAM_SUMMARY_ONLY, false);
+
+    let detail = if let Some(raw) = detail_raw {
+        cddm_core::DetailLevel::parse_str(raw)?
+    } else if summary_only {
+        cddm_core::DetailLevel::Compact
+    } else {
+        default_detail
+    };
+
+    let top_k = args
+        .and_then(|a| a.get(mcp_tools::PARAM_TOP_K).or_else(|| a.get("top")))
+        .and_then(|v| v.as_u64())
+        .map(|v| v as usize);
+    let fields = get_string_array_param(args, mcp_tools::PARAM_FIELDS);
+    let max_bytes = args
+        .and_then(|a| a.get(mcp_tools::PARAM_MAX_BYTES))
+        .and_then(|v| v.as_u64())
+        .map(|v| v as usize);
+    let file_glob = get_string_param(args, mcp_tools::PARAM_FILE_GLOB);
+    let rule_id = get_string_param(args, mcp_tools::PARAM_RULE_ID);
+    let min_severity = match get_str_arg(args, mcp_tools::PARAM_MIN_SEVERITY) {
+        Some(raw) => Some(cddm_core::parse_policy_severity(raw)?),
+        None => None,
+    };
+    let cluster_id = get_usize_arg(args, mcp_tools::PARAM_CLUSTER_ID);
+
+    Ok(cddm_core::ProjectionOptions {
+        detail,
+        top_k,
+        fields,
+        filter: cddm_core::ProjectionFilter {
+            file_glob,
+            rule_id,
+            min_severity,
+            cluster_id,
+        },
+        max_bytes,
+    })
 }
 
 pub fn parse_occurrences_locations(args_val: &serde_json::Value) -> Vec<CloneLocation> {

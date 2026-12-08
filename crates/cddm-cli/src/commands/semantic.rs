@@ -21,7 +21,17 @@ pub fn run_semantic_command(
     hnsw: bool,
     sq8: bool,
     threads: Option<usize>,
+    projection: crate::types::CliProjectionArgs,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let default_detail = if matches!(format, OutputFormat::Json | OutputFormat::Ndjson) {
+        cddm_core::DetailLevel::Compact
+    } else {
+        cddm_core::DetailLevel::Standard
+    };
+    let proj_opts = projection
+        .to_projection_options(false, default_detail)
+        .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+
     if neural || hnsw || sq8 {
         let neural_config = NeuralEmbeddingConfig {
             similarity_threshold: neural_threshold,
@@ -34,13 +44,21 @@ pub fn run_semantic_command(
             .map_err(|e| format!("Neural code embedding scan failed: {}", e))?;
 
         match format {
-            OutputFormat::Json | OutputFormat::Sarif => {
-                println!("{}", serde_json::to_string_pretty(&result)?);
-            }
-            OutputFormat::Ndjson => {
-                for pair in &result.pairs {
-                    println!("{}", serde_json::to_string(pair)?);
-                }
+            OutputFormat::Json | OutputFormat::Sarif | OutputFormat::Ndjson => {
+                let projected = cddm_core::project_neural_scan_result(
+                    &result,
+                    &directory.to_string_lossy(),
+                    neural_threshold,
+                    neural_config.dimension,
+                    use_hnsw,
+                    use_sq8,
+                    &proj_opts,
+                )
+                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+                crate::formatters::print_structured_json_output(
+                    &projected,
+                    format == OutputFormat::Ndjson,
+                )?;
             }
             OutputFormat::Markdown => {
                 println!("# CDDM Neural Code Embedding & Algorithmic Equivalence Report\n");
@@ -171,6 +189,55 @@ pub fn run_semantic_command(
 
     let pairs = scan_cross_language_workspace(&config, threshold)
         .map_err(|e| format!("Semantic cross-language scan failed: {}", e))?;
+
+    if matches!(format, OutputFormat::Json | OutputFormat::Ndjson) {
+        let total_pairs = pairs.len();
+        let top_k = proj_opts.effective_top_k();
+        let glob_matcher = proj_opts
+            .filter
+            .compile_glob()
+            .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+        let raw_glob = proj_opts.filter.file_glob.as_deref();
+        let mut filtered: Vec<_> = pairs
+            .into_iter()
+            .filter(|p| {
+                cddm_core::ProjectionFilter::path_matches(&glob_matcher, raw_glob, &p.file_a)
+                    || cddm_core::ProjectionFilter::path_matches(&glob_matcher, raw_glob, &p.file_b)
+            })
+            .collect();
+        let was_filtered = filtered.len() < total_pairs || proj_opts.filter.is_active();
+        let sliced_len = filtered.len().min(top_k);
+        let truncated = sliced_len < total_pairs;
+        filtered.truncate(top_k);
+        let mut meta = cddm_core::ProjectionMeta {
+            detail: proj_opts.detail,
+            total_pairs,
+            total_items: total_pairs,
+            returned_count: filtered.len(),
+            truncated,
+            ..Default::default()
+        };
+        if was_filtered {
+            meta.add_reason("pinpoint_filter");
+        }
+        if sliced_len < total_pairs && !was_filtered {
+            meta.add_reason("detail_compact_top_k");
+        }
+        let payload = serde_json::json!({
+            "summary_mode": proj_opts.detail == cddm_core::DetailLevel::Compact,
+            "directory": directory.to_string_lossy(),
+            "threshold": threshold,
+            "total_pairs": total_pairs,
+            "pairs": filtered,
+        });
+        let projected =
+            cddm_core::apply_fields_and_budget(payload, Some("pairs"), &[], meta, &proj_opts);
+        crate::formatters::print_structured_json_output(
+            &projected,
+            format == OutputFormat::Ndjson,
+        )?;
+        return Ok(());
+    }
 
     let report = format_semantic_report(&pairs, format, threshold);
     println!("{}", report);

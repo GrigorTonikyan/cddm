@@ -165,6 +165,6 @@ describe("ScanResults Component", () => {
     expect(screen.getByText("Type-3 Near-Miss")).toBeDefined();
     const type3Btn = screen.getByText("Type-3 Near-Miss").closest("button");
     fireEvent.click(type3Btn!);
-    expect(screen.getByText("Pairwise (1)")).toBeDefined();
+    expect(screen.getByText("Pairwise (1 of 2)")).toBeDefined();
   });
 });

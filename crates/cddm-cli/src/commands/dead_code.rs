@@ -41,45 +41,57 @@ pub async fn run_dead_code_command(args: DeadCodeArgs) -> Result<(), Box<dyn Err
         apply_dead_code_gate(&mut summary, gate_spec);
     }
 
-    if args.summary {
-        if args.format.eq_ignore_ascii_case("json") {
-            let compact = cddm_core::CompactDeadCodeSummary::from_summary(&summary, 5);
-            println!("{}", serde_json::to_string_pretty(&compact)?);
-        } else {
-            let compact = cddm_core::CompactDeadCodeSummary::from_summary(&summary, 5);
-            println!("\n=== CDDM Dead Code Analysis Report (Summary Mode) ===\n");
-            println!("Total Dead Code Items:   {}", compact.total_dead_items);
-            println!("Unreferenced Functions:  {}", compact.dead_functions);
-            println!("Unreachable Blocks:      {}", compact.unreachable_blocks);
-            println!("Dead Duplicate Clones:   {}", compact.dead_clones);
-            println!("Uncovered Test Items:    {}", compact.uncovered_items);
-            println!("Total Dead Code Lines:   {}", compact.total_dead_lines);
+    let is_json = args.format.eq_ignore_ascii_case("json");
+    let is_ndjson = args.format.eq_ignore_ascii_case("ndjson");
+    let default_detail = if is_json || is_ndjson {
+        cddm_core::DetailLevel::Compact
+    } else {
+        cddm_core::DetailLevel::Standard
+    };
+    let proj_opts = args
+        .projection
+        .to_projection_options(args.summary, default_detail)
+        .map_err(|e| -> Box<dyn Error> { e.into() })?;
+
+    if is_json || is_ndjson {
+        let projected = cddm_core::project_dead_code_summary(&summary, &proj_opts)
+            .map_err(|e| -> Box<dyn Error> { e.into() })?;
+        crate::formatters::print_structured_json_output(&projected, is_ndjson)?;
+    } else if proj_opts.detail == cddm_core::DetailLevel::Compact {
+        let top_k = proj_opts.effective_top_k();
+        let compact = cddm_core::CompactDeadCodeSummary::from_summary(&summary, top_k);
+        println!("\n=== CDDM Dead Code Analysis Report (Summary Mode) ===\n");
+        println!("Total Dead Code Items:   {}", compact.total_dead_items);
+        println!("Unreferenced Functions:  {}", compact.dead_functions);
+        println!("Unreachable Blocks:      {}", compact.unreachable_blocks);
+        println!("Dead Duplicate Clones:   {}", compact.dead_clones);
+        println!("Uncovered Test Items:    {}", compact.uncovered_items);
+        println!("Total Dead Code Lines:   {}", compact.total_dead_lines);
+        println!(
+            "Estimated Line Savings:  {:.2}%",
+            compact.estimated_savings_pct
+        );
+        if let Some(ref gate_res) = compact.gate {
+            let badge = if gate_res.passed { "[PASS]" } else { "[FAIL]" };
             println!(
-                "Estimated Line Savings:  {:.2}%",
-                compact.estimated_savings_pct
+                "Dead Code Gate:          {badge} ({}/{})",
+                gate_res.total_dead_items, gate_res.max_items
             );
-            if let Some(ref gate_res) = compact.gate {
-                let badge = if gate_res.passed { "[PASS]" } else { "[FAIL]" };
+        }
+        println!();
+        if !compact.top_items.is_empty() {
+            println!("--- Top Dead Code Candidates (Showing Top {top_k}) ---");
+            for (idx, item) in compact.top_items.iter().enumerate() {
                 println!(
-                    "Dead Code Gate:          {badge} ({}/{})",
-                    gate_res.total_dead_items, gate_res.max_items
+                    "  #{}: [{:?}] {} in {}:{} ({} lines saved, {:.0}% confidence)",
+                    idx + 1,
+                    item.kind,
+                    item.symbol_name,
+                    item.file_path,
+                    item.line_span,
+                    item.estimated_lines_saved,
+                    item.confidence * 100.0
                 );
-            }
-            println!();
-            if !compact.top_items.is_empty() {
-                println!("--- Top Dead Code Candidates (Showing Top 5) ---");
-                for (idx, item) in compact.top_items.iter().enumerate() {
-                    println!(
-                        "  #{}: [{:?}] {} in {}:{} ({} lines saved, {:.0}% confidence)",
-                        idx + 1,
-                        item.kind,
-                        item.symbol_name,
-                        item.file_path,
-                        item.line_span,
-                        item.estimated_lines_saved,
-                        item.confidence * 100.0
-                    );
-                }
             }
         }
     } else {

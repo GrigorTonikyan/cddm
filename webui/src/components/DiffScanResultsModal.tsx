@@ -236,7 +236,13 @@ export const DiffScanResultsModal: React.FC<DiffScanResultsModalProps> = ({ isOp
               <div className="px-4 py-2.5 bg-slate-900/80 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Differential Clone Pairs</span>
+                  <span>
+                    Differential Clone Pairs (
+                    {filteredClones.length < allClones.length
+                      ? `${filteredClones.length} of ${allClones.length} total`
+                      : allClones.length}
+                    )
+                  </span>
                 </span>
                 <div className="flex items-center gap-1">
                   {(["All", "New", "Legacy", "Resolved"] as const).map((filter) => (

@@ -191,6 +191,14 @@ export const CoverageCorrelationModal: React.FC<CoverageCorrelationModalProps> =
           </details>
 
           {/* Metrics Table */}
+          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+            <span>
+              Showing {filteredMetrics.length} of {summary?.metrics?.length ?? 0} correlated pair(s)
+              {summary && summary.total_clone_pairs > (summary.metrics?.length ?? 0)
+                ? ` (${summary.total_clone_pairs} total clone pairs)`
+                : ""}
+            </span>
+          </div>
           {filteredMetrics.length === 0 ? (
             <div className="flex flex-col items-center justify-center p-8 bg-[#181825] rounded border border-slate-700/60 text-slate-400 space-y-2">
               <Layers className="w-8 h-8 text-slate-600" />

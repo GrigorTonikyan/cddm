@@ -12,8 +12,9 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
         tool_def(
             mcp_tools::SCAN_CODEBASE,
             "Run CDDM polyglot code duplication and DRY health score analysis on a target \
-             directory.",
-            obj_schema(
+             directory. Defaults to detail='compact' (max_bytes=16384) with fail-closed _meta \
+             totals; narrow via file_glob/cluster_id or pass detail='full' to inspect all items.",
+            obj_schema_with_projection(
                 json!({
                     mcp_tools::PARAM_DIRECTORY: { "type": "string", "description": "Target directory path to analyze (default: current directory)" },
                     mcp_tools::PARAM_MIN_TOKENS: { "type": "number", "description": format!("Minimum token threshold (default: {})", DEFAULT_MIN_TOKENS) },
@@ -28,11 +29,12 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
                     mcp_tools::PARAM_INCLUDE_IGNORED: { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" },
                     mcp_tools::PARAM_RULES: { "type": "string", "description": "Optional custom path to .cddmrules.toml policy rules file" },
                     mcp_tools::PARAM_MIN_DRY_SCORE: { "type": "number", "description": "Minimum required DRY Health Score (0.0-100.0); emits a quality_gate violation if below" },
-                    mcp_tools::PARAM_MAX_DUPLICATION_PCT: { "type": "number", "description": "Maximum allowed duplication percentage (0.0-100.0); emits a quality_gate violation if exceeded" },
-                    "summary_only": { "type": "boolean", "description": "When true, returns aggregate metrics and top 5 clusters to conserve agent context tokens" },
-                    "detail_level": { "type": "string", "enum": ["summary", "compact", "full"], "description": "Response detail level: 'summary' or 'compact' preserves AI context tokens" }
+                    mcp_tools::PARAM_MAX_DUPLICATION_PCT: { "type": "number", "description": "Maximum allowed duplication percentage (0.0-100.0); emits a quality_gate violation if exceeded" }
                 }),
                 &[],
+                "compact",
+                true,
+                true,
             ),
         ),
         tool_def(
@@ -50,14 +52,17 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
         tool_def(
             mcp_tools::GET_CLONE_CLUSTER,
             "Fetch localized source lines, token counts, and occurrences context for an N-way \
-             clone cluster.",
-            obj_schema(
+             clone cluster. Supports file_glob, top_k, max_bytes, and detail projection.",
+            obj_schema_with_projection(
                 json!({
                     mcp_tools::PARAM_CLUSTER_ID: { "type": "number", "description": "1-based cluster index" },
                     mcp_tools::PARAM_DIRECTORY: { "type": "string", "description": "Target directory path (default: current directory)" },
                     mcp_tools::PARAM_MIN_TOKENS: { "type": "number", "description": format!("Minimum token threshold (default: {})", DEFAULT_MIN_TOKENS) }
                 }),
                 &[mcp_tools::PARAM_CLUSTER_ID],
+                "standard",
+                false,
+                false,
             ),
         ),
         tool_def(
@@ -81,13 +86,14 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
         tool_def(
             mcp_tools::EXPORT_SARIF,
             "Generate a standard SARIF (Static Analysis Results Interchange Format) JSON report \
-             for CI/CD and security dashboards.",
+             for CI/CD and security dashboards. Supports top_k, file_glob, rule_id, and max_bytes.",
             dir_and_tokens_schema(),
         ),
         tool_def(
             mcp_tools::DIFF_SCAN,
-            "Perform git-aware differential duplication analysis between two git references.",
-            obj_schema(
+            "Perform git-aware differential duplication analysis between two git references. \
+             Defaults to detail='compact' (max_bytes=16384); use file_glob or detail='full' to drill down.",
+            obj_schema_with_projection(
                 json!({
                     mcp_tools::PARAM_BASE_REF: { "type": "string", "description": "Base git reference or commit SHA" },
                     mcp_tools::PARAM_TARGET_REF: { "type": "string", "description": "Target git reference or commit SHA (optional, defaults to working tree)" },
@@ -101,6 +107,9 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
                     mcp_tools::PARAM_INCLUDE_IGNORED: { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" }
                 }),
                 &[mcp_tools::PARAM_BASE_REF],
+                "compact",
+                false,
+                false,
             ),
         ),
         tool_def(
@@ -195,8 +204,9 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
         tool_def(
             mcp_tools::CHECK_POLICIES,
             "Evaluate workspace code duplication and architectural boundaries against \
-             .cddmrules.toml policies.",
-            obj_schema(
+             .cddmrules.toml policies. Defaults to detail='compact' (max_bytes=16384); use \
+             rule_id, min_severity, file_glob, or detail='full' to inspect specific violations.",
+            obj_schema_with_projection(
                 json!({
                     mcp_tools::PARAM_DIRECTORY: { "type": "string", "description": "Target workspace directory path (default: .)" },
                     mcp_tools::PARAM_RULES: { "type": "string", "description": "Custom path to .cddmrules.toml policy rules file" },
@@ -204,11 +214,12 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
                     mcp_tools::PARAM_IGNORE_TESTS: { "type": "boolean", "description": "Exclude test files and test directories (default: inherits .cddmrules.toml or true)" },
                     mcp_tools::PARAM_IGNORE_MOCKS: { "type": "boolean", "description": "Exclude mock and fixture files (default: inherits .cddmrules.toml or true)" },
                     mcp_tools::PARAM_IGNORE_GENERATED: { "type": "boolean", "description": "Exclude auto-generated files with generator headers (default: true)" },
-                    mcp_tools::PARAM_INCLUDE_IGNORED: { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" },
-                    "summary_only": { "type": "boolean", "description": "When true, returns aggregate policy results and top violations to conserve agent context tokens" },
-                    "detail_level": { "type": "string", "enum": ["summary", "compact", "full"], "description": "Response detail level: 'summary' or 'compact' preserves AI context tokens" }
+                    mcp_tools::PARAM_INCLUDE_IGNORED: { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" }
                 }),
                 &[],
+                "compact",
+                true,
+                true,
             ),
         ),
         tool_def(
@@ -381,19 +392,21 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
         tool_def(
             mcp_tools::CORRELATE_COVERAGE,
             "Correlate test and runtime execution coverage tracefiles (LCOV, Cobertura, Istanbul) \
-             with duplicate clone pairs.",
+             with duplicate clone pairs. Defaults to detail='compact' (max_bytes=16384); pass \
+             file_glob or detail='full' for complete metrics.",
             coverage_schema(true),
         ),
         tool_def(
             mcp_tools::DETECT_DEAD_CLONES,
             "Find duplicate code fragments across the codebase that have zero runtime/test \
-             executions (dead code elimination candidates).",
+             executions. Defaults to detail='compact' (max_bytes=16384).",
             coverage_schema(false),
         ),
         tool_def(
             mcp_tools::DETECT_DEAD_CODE,
             "Polyglot dead code detector finding unreferenced functions, unreachable blocks, \
-             uncovered items, and dead clone duplicates.",
+             uncovered items, and dead clone duplicates. Defaults to detail='compact' \
+             (max_bytes=16384); use file_glob or detail='full' to inspect all items.",
             dead_code_schema(),
         ),
         tool_def(
@@ -409,8 +422,9 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
         tool_def(
             mcp_tools::SEMANTIC_NEURAL_SCAN,
             "In-process local neural code embedding & algorithmic equivalence scan using subword \
-             projections and cosine similarity.",
-            obj_schema(
+             projections and cosine similarity. Workspace scans default to detail='compact' \
+             (max_bytes=16384); pass file_glob or detail='full' to inspect all pairs.",
+            obj_schema_with_projection(
                 json!({
                     "directory": { "type": "string", "description": "Target workspace directory path (default: .)" },
                     "threshold": { "type": "number", "description": "Minimum cosine similarity threshold from 0.0 to 1.0 (default: 0.85)" },
@@ -423,6 +437,9 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
                     "language_b": { "type": "string", "description": "Programming language for snippet B" }
                 }),
                 &[],
+                "compact",
+                false,
+                false,
             ),
         ),
         tool_def(

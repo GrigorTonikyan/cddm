@@ -22,6 +22,7 @@ pub mod neural;
 pub mod overlap;
 pub mod policy;
 pub mod pr_comment;
+pub mod projection;
 pub mod query;
 pub mod refactor;
 pub mod sarif;
@@ -77,6 +78,7 @@ pub use policy::{
     validate_percentage,
 };
 pub use pr_comment::generate_pr_markdown_comment;
+pub use projection::*;
 pub use query::*;
 pub use refactor::*;
 pub use sarif::*;

@@ -1,13 +1,15 @@
 #![forbid(unsafe_code)]
 
 use super::helpers::{
-    build_scan_config_from_mcp_args, make_json_payload_response, run_scan_from_mcp_args,
+    build_scan_config_from_mcp_args, make_json_payload_response, parse_projection_options,
+    run_scan_from_mcp_args,
 };
 use crate::protocol::{
     JsonRpcResponse, make_error_response, make_text_response, mcp_tools, rpc_errors,
 };
 use cddm_core::{
-    PolicySeverity, QualityGateThresholds, ScanConfig, evaluate_quality_gates, generate_sarif_json,
+    DetailLevel, PolicySeverity, QualityGateThresholds, ScanConfig, evaluate_quality_gates,
+    generate_sarif_json, project_diff_result, project_sarif_report, project_scan_result,
     run_diff_scan, validate_percentage,
 };
 use std::path::Path;
@@ -44,6 +46,11 @@ pub async fn handle_scan_codebase(
             Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
         };
 
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
+
     let git_blame = args
         .and_then(|a| a.get(mcp_tools::PARAM_ENABLE_GIT_BLAME))
         .and_then(|b| b.as_bool())
@@ -62,11 +69,9 @@ pub async fn handle_scan_codebase(
                     .policy_violations
                     .extend(evaluate_quality_gates(&scan_res, &thresholds));
             }
-            if crate::tools::helpers::is_summary_requested(args) {
-                let compact = cddm_core::CompactScanResult::from_scan_result(&scan_res, 5);
-                make_json_payload_response(id, &compact)
-            } else {
-                make_json_payload_response(id, &scan_res)
+            match project_scan_result(&scan_res, &proj_opts) {
+                Ok(projected) => make_json_payload_response(id, &projected),
+                Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
             }
         }
         Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
@@ -82,6 +87,10 @@ pub async fn handle_diff_scan(
         .and_then(|b| b.as_str());
 
     if let Some(base) = base_ref {
+        let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+            Ok(v) => v,
+            Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+        };
         let target = args
             .and_then(|a| a.get(mcp_tools::PARAM_TARGET_REF))
             .and_then(|t| t.as_str());
@@ -92,10 +101,10 @@ pub async fn handle_diff_scan(
         let cancel_flag = Arc::new(AtomicBool::new(false));
 
         match run_diff_scan(base, target, config, tx, cancel_flag).await {
-            Ok(diff_res) => make_text_response(
-                id,
-                serde_json::to_string_pretty(&diff_res).unwrap_or_default(),
-            ),
+            Ok(diff_res) => match project_diff_result(&diff_res, &proj_opts) {
+                Ok(projected) => make_json_payload_response(id, &projected),
+                Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+            },
             Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
         }
     } else {
@@ -111,10 +120,17 @@ pub async fn handle_export_sarif(
     id: Option<serde_json::Value>,
     args: Option<&serde_json::Value>,
 ) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Standard) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     match run_scan_from_mcp_args(args, false).await {
         Ok(scan_res) => {
             let sarif = generate_sarif_json(&scan_res);
-            make_text_response(id, serde_json::to_string_pretty(&sarif).unwrap_or_default())
+            match project_sarif_report(&sarif, &scan_res, &proj_opts) {
+                Ok(projected) => make_json_payload_response(id, &projected),
+                Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+            }
         }
         Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
     }

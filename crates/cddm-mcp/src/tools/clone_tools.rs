@@ -1,11 +1,12 @@
 #![forbid(unsafe_code)]
 
-use super::helpers::{parse_clone_pair_args, run_scan_from_mcp_args};
+use super::helpers::{parse_clone_pair_args, parse_projection_options, run_scan_from_mcp_args};
 use crate::protocol::{
     JsonRpcResponse, make_app_widget_response, make_error_response, make_text_response, mcp_tools,
     rpc_errors,
 };
 use cddm_core::refactor::read_file_lines_range;
+use cddm_core::{DetailLevel, project_clone_cluster};
 use serde_json::json;
 use std::path::Path;
 
@@ -55,6 +56,10 @@ pub async fn handle_get_clone_cluster(
     id: Option<serde_json::Value>,
     args: Option<&serde_json::Value>,
 ) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Standard) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     let cluster_id = args
         .and_then(|a| a.get(mcp_tools::PARAM_CLUSTER_ID))
         .and_then(|cid| cid.as_u64())
@@ -83,15 +88,13 @@ pub async fn handle_get_clone_cluster(
                         }));
                     }
 
-                    let payload = json!({
-                        "cluster_id": cluster.id,
-                        "clone_type": format!("{:?}", cluster.clone_type),
-                        "token_count": cluster.token_count,
-                        "similarity": cluster.similarity,
-                        "fragment_hash": cluster.fragment_hash,
-                        "total_occurrences": cluster.occurrences.len(),
-                        "occurrences": occurrences_with_code
-                    });
+                    let payload =
+                        match project_clone_cluster(cluster, occurrences_with_code, &proj_opts) {
+                            Ok(p) => p,
+                            Err(msg) => {
+                                return make_error_response(id, rpc_errors::INVALID_PARAMS, msg);
+                            }
+                        };
 
                     let json_text = serde_json::to_string_pretty(&payload).unwrap_or_default();
                     let include_widget = args

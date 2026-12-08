@@ -23,9 +23,22 @@ pub fn render_clones_view(frame: &mut Frame, app: &TuiApp, area: Rect) {
 }
 
 fn render_clone_list(frame: &mut Frame, app: &TuiApp, area: Rect) {
+    let total_pairs = app
+        .scan_result
+        .as_ref()
+        .map_or(0, |r| r.total_clones.max(r.clone_pairs.len()));
+    let total_clusters = app.scan_result.as_ref().map_or(app.clusters.len(), |r| {
+        r.total_clusters.max(app.clusters.len())
+    });
     let title = match app.clone_view_mode {
-        CloneViewMode::Pairwise => " Pairwise Clones (Press 'c' for Clusters) ",
-        CloneViewMode::Clusters => " N-Way Clone Clusters (Press 'c' for Pairwise) ",
+        CloneViewMode::Pairwise => {
+            let shown = app.scan_result.as_ref().map_or(0, |r| r.clone_pairs.len());
+            format!(" Pairwise Clones ({shown} of {total_pairs} | 'c' for Clusters) ")
+        }
+        CloneViewMode::Clusters => {
+            let shown = app.clusters.len();
+            format!(" N-Way Clone Clusters ({shown} of {total_clusters} | 'c' for Pairwise) ")
+        }
     };
 
     let items: Vec<ListItem> = match app.clone_view_mode {
@@ -101,7 +114,7 @@ fn render_clone_list(frame: &mut Frame, app: &TuiApp, area: Rect) {
         }
     };
 
-    let block = create_titled_block(title, true);
+    let block = create_titled_block(&title, true);
     let list = List::new(items).block(block);
     frame.render_widget(list, area);
 }

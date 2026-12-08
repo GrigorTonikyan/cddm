@@ -48,6 +48,7 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
             ignore_mocks,
             no_ignore_mocks,
             ignore_generated,
+            projection,
         } => {
             let engine = PolicyEngine::discover(&directory, rules.as_deref());
             let force_ignore_tests = if no_ignore_tests {
@@ -98,9 +99,19 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
             .await?;
             result.policy_violations.extend(dead_violations.clone());
 
+            let default_detail = if matches!(format, OutputFormat::Json | OutputFormat::Ndjson) {
+                cddm_core::DetailLevel::Compact
+            } else {
+                cddm_core::DetailLevel::Standard
+            };
+            let proj_opts = projection
+                .to_projection_options(summary, default_detail)
+                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+
             match format {
                 OutputFormat::Console => {
-                    if summary {
+                    if proj_opts.detail == cddm_core::DetailLevel::Compact {
+                        let top_k = proj_opts.effective_top_k();
                         println!(
                             "\n=== CDDM Architectural Policy Evaluation Report (Summary Mode) ==="
                         );
@@ -114,8 +125,9 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
                                  verified cleanly."
                             );
                         } else {
-                            println!("--- Top Violations (Showing Top 5) ---");
-                            for (idx, v) in result.policy_violations.iter().take(5).enumerate() {
+                            println!("--- Top Violations (Showing Top {top_k}) ---");
+                            for (idx, v) in result.policy_violations.iter().take(top_k).enumerate()
+                            {
                                 let scope = if let (Some(actual), Some(allowed)) =
                                     (v.line_count, v.max_lines)
                                 {
@@ -151,7 +163,7 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
                         }
                     }
                 }
-                OutputFormat::Json => {
+                OutputFormat::Json | OutputFormat::Ndjson => {
                     let eval_opts = PolicyEvaluationOptions {
                         ignore_tests: effective_ignore_tests,
                         ignore_mocks: effective_ignore_mocks,
@@ -162,12 +174,12 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
                     };
                     let mut eval_res = engine.evaluate_with_options(&result, &eval_opts);
                     eval_res.push_violations(dead_violations);
-                    if summary {
-                        let compact = cddm_core::CompactPolicyResult::from_evaluation(&eval_res, 5);
-                        println!("{}", serde_json::to_string_pretty(&compact)?);
-                    } else {
-                        println!("{}", serde_json::to_string_pretty(&eval_res)?);
-                    }
+                    let projected = cddm_core::project_policy_result(&eval_res, &proj_opts)
+                        .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+                    crate::formatters::print_structured_json_output(
+                        &projected,
+                        format == OutputFormat::Ndjson,
+                    )?;
                 }
                 OutputFormat::Markdown => {
                     println!("# CDDM Architectural Policy Evaluation Report\n");
@@ -189,9 +201,6 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
                 }
                 OutputFormat::Sarif => {
                     print_sarif_report(&result)?;
-                }
-                OutputFormat::Ndjson => {
-                    println!("{}", serde_json::to_string(&result.policy_violations)?);
                 }
             }
 

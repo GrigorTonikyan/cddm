@@ -19,6 +19,9 @@ export const PolicyViolationsBanner: React.FC<PolicyViolationsBannerProps> = ({ 
   if (!violations || violations.length === 0) return null;
 
   const errorCount = violations.filter((v) => normalizeSeverity(v.severity) === "error").length;
+  const maxPreviewCount = 6;
+  const renderedViolations = violations.slice(0, maxPreviewCount);
+  const isTruncated = violations.length > renderedViolations.length;
 
   return (
     <div className="bg-rose-950/20 border border-rose-800/60 rounded-xl p-4 space-y-3">
@@ -28,6 +31,11 @@ export const PolicyViolationsBanner: React.FC<PolicyViolationsBannerProps> = ({ 
           <h4 className="text-sm font-semibold text-rose-200">
             Architectural Policy Violations ({violations.length})
           </h4>
+          {isTruncated && (
+            <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-slate-900 text-slate-300 border border-slate-700/60">
+              Showing {renderedViolations.length} of {violations.length}
+            </span>
+          )}
           {errorCount > 0 && (
             <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-rose-950 text-rose-300 border border-rose-800/60">
               {errorCount} Error(s)
@@ -44,7 +52,7 @@ export const PolicyViolationsBanner: React.FC<PolicyViolationsBannerProps> = ({ 
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-        {violations.slice(0, 6).map((v, idx) => (
+        {renderedViolations.map((v, idx) => (
           <div
             key={`${v.rule_name}-${v.file_a}-${idx}`}
             className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 text-xs font-mono space-y-1"

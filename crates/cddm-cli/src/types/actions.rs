@@ -109,6 +109,9 @@ pub enum RulesAction {
         /// Automatically filter auto-generated files with generator headers
         #[arg(long, default_value_t = true)]
         ignore_generated: bool,
+
+        #[command(flatten)]
+        projection: super::CliProjectionArgs,
     },
 }
 

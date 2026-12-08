@@ -1,8 +1,11 @@
 #![forbid(unsafe_code)]
 
+pub mod agent_guide;
+
 use crate::protocol::{
     JSONRPC_VERSION, JsonRpcResponse, make_error_response, mcp_resources, rpc_errors,
 };
+use agent_guide::{agent_guide_response, urlencoding_decode};
 use cddm_core::{
     DEFAULT_DIRECTORY, DEFAULT_MIN_TOKENS, DEFAULT_RULES_FILE, PolicyEngine, ScanConfig,
     SuppressionEngine, collect_git_timeline, run_scan,
@@ -128,6 +131,14 @@ pub fn resources_list_response(id: Option<serde_json::Value>) -> JsonRpcResponse
                     "description": "Dense subword embedding vectors and cross-language algorithmic equivalence clone pairs.",
                     "mimeType": mcp_resources::MIME_APPLICATION_JSON,
                     "ttlMs": 30000,
+                    "cacheScope": "workspace"
+                },
+                {
+                    "uri": mcp_resources::URI_AGENT_GUIDE,
+                    "name": "Agent-First Tooling & Context-Budget Guide",
+                    "description": "Usage contract for compact-by-default projections, max_bytes budgets, pinpoint filters, and fail-closed _meta telemetry.",
+                    "mimeType": mcp_resources::MIME_TEXT_MARKDOWN,
+                    "ttlMs": 300000,
                     "cacheScope": "workspace"
                 }
             ]
@@ -387,6 +398,8 @@ pub async fn handle_resource_read(
             }
         }
 
+        mcp_resources::URI_AGENT_GUIDE => agent_guide_response(id),
+
         uri if uri.starts_with("cddm://file/") && uri.ends_with("/clones") => {
             let raw_path = &uri[12..uri.len() - 7];
             let target_path = urlencoding_decode(raw_path);
@@ -469,26 +482,4 @@ pub async fn handle_resource_read(
             format!("Resource URI '{}' not found", uri),
         ),
     }
-}
-
-fn urlencoding_decode(input: &str) -> String {
-    let mut result = String::with_capacity(input.len());
-    let mut chars = input.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if ch == '%' {
-            if let (Some(c1), Some(c2)) = (chars.next(), chars.next()) {
-                let hex_str = format!("{c1}{c2}");
-                if let Ok(byte) = u8::from_str_radix(&hex_str, 16) {
-                    result.push(byte as char);
-                } else {
-                    result.push_str(&format!("%{c1}{c2}"));
-                }
-            } else {
-                result.push('%');
-            }
-        } else {
-            result.push(ch);
-        }
-    }
-    result
 }

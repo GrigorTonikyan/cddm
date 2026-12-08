@@ -77,6 +77,94 @@ pub fn tool_def(
     })
 }
 
+pub fn add_agent_projection_props(
+    props: &mut serde_json::Map<String, serde_json::Value>,
+    default_detail: &str,
+    include_policy_filters: bool,
+    include_cluster_filter: bool,
+) {
+    props.insert(
+        mcp_tools::PARAM_DETAIL.to_string(),
+        json!({
+            "type": "string",
+            "enum": ["compact", "standard", "full"],
+            "description": format!(
+                "Response detail level (default: '{default_detail}'). 'compact' returns aggregate telemetry + top_k items bounded by max_bytes; opt into 'full' only when drilling down."
+            )
+        }),
+    );
+    props.insert(
+        mcp_tools::PARAM_DETAIL_LEVEL.to_string(),
+        json!({
+            "type": "string",
+            "enum": ["summary", "compact", "standard", "full"],
+            "description": "Legacy alias for 'detail'"
+        }),
+    );
+    props.insert(
+        mcp_tools::PARAM_SUMMARY_ONLY.to_string(),
+        json!({
+            "type": "boolean",
+            "description": "Legacy boolean alias for detail='compact'"
+        }),
+    );
+    props.insert(
+        mcp_tools::PARAM_TOP_K.to_string(),
+        json!({
+            "type": "integer",
+            "description": "Maximum number of top items/clusters/violations returned (default: 5 in compact, 20 in standard)"
+        }),
+    );
+    props.insert(
+        mcp_tools::PARAM_FIELDS.to_string(),
+        json!({
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Optional field allowlist to project (always preserves fail-closed _meta totals)"
+        }),
+    );
+    props.insert(
+        mcp_tools::PARAM_MAX_BYTES.to_string(),
+        json!({
+            "type": "integer",
+            "description": "Maximum serialized JSON payload bytes (default: 16384 in compact/standard, 0 = unlimited)"
+        }),
+    );
+    props.insert(
+        mcp_tools::PARAM_FILE_GLOB.to_string(),
+        json!({
+            "type": "string",
+            "description": "Pinpoint filter matching file path glob or substring (e.g. 'crates/cddm-core/**/*.rs')"
+        }),
+    );
+    if include_policy_filters {
+        props.insert(
+            mcp_tools::PARAM_RULE_ID.to_string(),
+            json!({
+                "type": "string",
+                "description": "Pinpoint filter matching policy rule name or rule type"
+            }),
+        );
+        props.insert(
+            mcp_tools::PARAM_MIN_SEVERITY.to_string(),
+            json!({
+                "type": "string",
+                "enum": ["error", "warning", "info"],
+                "description": "Pinpoint filter requiring minimum policy severity"
+            }),
+        );
+    }
+    if include_cluster_filter {
+        props.insert(
+            mcp_tools::PARAM_CLUSTER_ID.to_string(),
+            json!({
+                "type": "integer",
+                "description": "Pinpoint filter for a specific 1-based cluster ID"
+            }),
+        );
+    }
+}
+
 pub fn obj_schema(props: serde_json::Value, required: &[&str]) -> serde_json::Value {
     if required.is_empty() {
         json!({ "type": "object", "properties": props })
@@ -85,17 +173,37 @@ pub fn obj_schema(props: serde_json::Value, required: &[&str]) -> serde_json::Va
     }
 }
 
+pub fn obj_schema_with_projection(
+    props: serde_json::Value,
+    required: &[&str],
+    default_detail: &str,
+    include_policy_filters: bool,
+    include_cluster_filter: bool,
+) -> serde_json::Value {
+    let mut map = match props {
+        serde_json::Value::Object(m) => m,
+        _ => serde_json::Map::new(),
+    };
+    add_agent_projection_props(
+        &mut map,
+        default_detail,
+        include_policy_filters,
+        include_cluster_filter,
+    );
+    obj_schema(serde_json::Value::Object(map), required)
+}
+
 pub fn dir_and_tokens_schema() -> serde_json::Value {
-    obj_schema(
-        json!({
-            mcp_tools::PARAM_DIRECTORY: { "type": "string", "description": "Target directory path (default: current directory)" },
-            mcp_tools::PARAM_MIN_TOKENS: { "type": "number", "description": format!("Minimum token threshold (default: {})", DEFAULT_MIN_TOKENS) },
-            "include_ignored": { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" },
-            "summary_only": { "type": "boolean", "description": "When true, returns aggregate metrics and top items to preserve AI context tokens (default: false)" },
-            "detail_level": { "type": "string", "enum": ["summary", "compact", "full"], "description": "Response detail level: 'summary' or 'compact' preserves AI context tokens" }
-        }),
-        &[],
-    )
+    let mut props = match json!({
+        mcp_tools::PARAM_DIRECTORY: { "type": "string", "description": "Target directory path (default: current directory)" },
+        mcp_tools::PARAM_MIN_TOKENS: { "type": "number", "description": format!("Minimum token threshold (default: {})", DEFAULT_MIN_TOKENS) },
+        "include_ignored": { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" }
+    }) {
+        serde_json::Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
+    add_agent_projection_props(&mut props, "standard", true, false);
+    obj_schema(serde_json::Value::Object(props), &[])
 }
 
 pub fn occurrences_item_schema() -> serde_json::Value {
@@ -128,20 +236,21 @@ pub fn coverage_schema(include_extra: bool) -> serde_json::Value {
         "min_tokens".to_string(),
         json!({ "type": "number", "description": "Minimum token threshold (default: 50)" }),
     );
+    props.insert(
+        "dead_code_only".to_string(),
+        json!({ "type": "boolean", "description": "Filter for dead code duplicates with 0 runtime executions" }),
+    );
+    props.insert(
+        "min_hits".to_string(),
+        json!({ "type": "number", "description": "Minimum combined runtime execution hits" }),
+    );
     if include_extra {
         props.insert(
             "format".to_string(),
             json!({ "type": "string", "description": "Coverage format: lcov, cobertura, istanbul, auto (default: auto)" }),
         );
-        props.insert(
-            "dead_code_only".to_string(),
-            json!({ "type": "boolean", "description": "Filter for dead code duplicates with 0 runtime executions" }),
-        );
-        props.insert(
-            "min_hits".to_string(),
-            json!({ "type": "number", "description": "Minimum combined runtime execution hits" }),
-        );
     }
+    add_agent_projection_props(&mut props, "compact", false, false);
     json!({
         "type": "object",
         "properties": props
@@ -149,21 +258,21 @@ pub fn coverage_schema(include_extra: bool) -> serde_json::Value {
 }
 
 pub fn dead_code_schema() -> serde_json::Value {
-    obj_schema(
-        json!({
-            "directory": { "type": "string", "description": "Target workspace directory path (default: .)" },
-            "min_tokens": { "type": "number", "description": "Minimum token threshold (default: 30)" },
-            "static_only": { "type": "boolean", "description": "Restrict analysis to static AST & symbols only (default: false)" },
-            "report_path": { "type": "string", "description": "Path to optional coverage report file (e.g. lcov.info)" },
-            "report_content": { "type": "string", "description": "Optional raw coverage report string content" },
-            "include_ignored": { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" },
-            mcp_tools::PARAM_FAIL_ON_FINDINGS: { "type": "boolean", "description": "Evaluate dead-code gate with max_items = 0 when true" },
-            mcp_tools::PARAM_MAX_ITEMS: { "type": "integer", "description": "Maximum allowed dead code findings before gate failure" },
-            "summary_only": { "type": "boolean", "description": "When true, returns aggregate dead code metrics and top 5 items to preserve AI context tokens (default: false)" },
-            "detail_level": { "type": "string", "enum": ["summary", "compact", "full"], "description": "Response detail level: 'summary' or 'compact' preserves AI context tokens" }
-        }),
-        &[],
-    )
+    let mut props = match json!({
+        "directory": { "type": "string", "description": "Target workspace directory path (default: .)" },
+        "min_tokens": { "type": "number", "description": "Minimum token threshold (default: 30)" },
+        "static_only": { "type": "boolean", "description": "Restrict analysis to static AST & symbols only (default: false)" },
+        "report_path": { "type": "string", "description": "Path to optional coverage report file (e.g. lcov.info)" },
+        "report_content": { "type": "string", "description": "Optional raw coverage report string content" },
+        "include_ignored": { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" },
+        mcp_tools::PARAM_FAIL_ON_FINDINGS: { "type": "boolean", "description": "Evaluate dead-code gate with max_items = 0 when true" },
+        mcp_tools::PARAM_MAX_ITEMS: { "type": "integer", "description": "Maximum allowed dead code findings before gate failure" }
+    }) {
+        serde_json::Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
+    add_agent_projection_props(&mut props, "compact", true, false);
+    obj_schema(serde_json::Value::Object(props), &[])
 }
 
 pub fn dead_clone_prune_schema() -> serde_json::Value {

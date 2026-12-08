@@ -41,4 +41,22 @@ describe("PolicyViolationsBanner Component", () => {
     fireEvent.click(screen.getByText("Open Policy Studio"));
     expect(useCDDMStore.getState().isPolicyRulesModalOpen).toBe(true);
   });
+
+  it("should display rendered vs total count indicator when violations exceed preview cap", () => {
+    const violations = Array.from({ length: 8 }, (_, idx) => ({
+      rule_name: `rule-${idx + 1}`,
+      rule_type: "boundary",
+      severity: "warning" as const,
+      message: `Violation ${idx + 1}`,
+      file_a: `src/file_${idx + 1}.ts`,
+      start_line_a: 1,
+      end_line_a: 5,
+      token_count: 50,
+    }));
+
+    render(<PolicyViolationsBanner violations={violations} />);
+
+    expect(screen.getByText("Architectural Policy Violations (8)")).toBeDefined();
+    expect(screen.getByText("Showing 6 of 8")).toBeDefined();
+  });
 });
