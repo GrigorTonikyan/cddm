@@ -1,5 +1,6 @@
 ---
-trigger: always_on
+trigger: glob
+globs: "crates/**/*.rs, webui/**/*.{ts,tsx,css}, scripts/**/*.ts, editors/**/*.ts, tests/**/*.ts, scripts/check-file-length.ts"
 ---
 
 # File Length Capping & Modular Decomposition Standard

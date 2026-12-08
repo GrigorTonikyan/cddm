@@ -1,5 +1,6 @@
 ---
-trigger: always_on
+trigger: glob
+globs: "crates/cddm-mcp/**, tests/mcp/**"
 ---
 
 # MCP Server Tool Testing & Dynamic Discovery Standard

@@ -1,5 +1,6 @@
 ---
-trigger: always_on
+trigger: model_decision
+description: Cross-interface feature parity mandate across CLI Engine, WebUI Studio, MCP Server, and TUI Studio.
 ---
 
 # Cross-Interface Feature Parity Mandate

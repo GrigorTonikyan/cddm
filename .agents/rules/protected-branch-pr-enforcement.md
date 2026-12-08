@@ -1,5 +1,6 @@
 ---
-trigger: always_on
+trigger: model_decision
+description: Absolute ban on direct main commits and mandatory Gitea issue-branch Pull Request merge governance.
 ---
 
 # Protected Branch & Mandatory Pull Request Governance Standard
@@ -24,7 +25,7 @@ For every task, fix, refactor, or feature:
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 3. Implement Changes + Polyglot Tests + Verify (`vp run verify`)             │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 4. Bump Workspace SemVer & Sync 11 Manifests (`bun scripts/version.ts`)      │
+│ 4. Bump Workspace SemVer & Sync Manifests (`bun scripts/version.ts`)       │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 5. Push Issue Branch to Gitea `origin` (auto-mirrored to `github`)           │
 ├─────────────────────────────────────────────────────────────────────────────┤

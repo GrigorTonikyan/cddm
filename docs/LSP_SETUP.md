@@ -30,7 +30,7 @@ The easiest approach is using the official **CDDM VS Code Extension** located in
    ```bash
    cd editors/vscode
    bun install
-   bun run build
+   vp run build
    ```
 2. In VS Code / Cursor, configure settings in `.vscode/settings.json` (optional):
    ```json
