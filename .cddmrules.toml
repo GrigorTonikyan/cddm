@@ -1,15 +1,37 @@
 # CDDM Architectural Rules & Modularity Policy Configuration
 # Enforces <= 500 line ceiling across all source and test files with zero exemptions.
 
+zero_emojis = true
 ignore_tests = false
 ignore_mocks = false
+
+[[prohibited_patterns]]
+name = "no-tls-bypass"
+description = "Disallow insecure TLS verification bypasses in configs and workflows"
+pattern = '''(?:NODE_TLS_REJECT_UNAUTHORIZED\s*[:=]\s*["']?0|strict-ssl\s*=\s*["']?false)'''
+pattern_type = "regex"
+include = ["**/.npmrc", "**/.gitea/**/*.yaml", "scripts/**/*.ts"]
+exclude = [".cddmrules.toml"]
+severity = "error"
+remediation = "Remove strict-ssl bypasses and configure internal CA trust."
 
 [[line_budgets]]
 name = "modularity-max-file-lines"
 description = "All source and test files (.rs, .ts, .tsx, .js, .jsx, .css) must remain <= 500 lines"
 patterns = ["**/*.rs", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.css"]
 max_file_lines = 500
+zero_emojis = true
 ignore_tests = false
 ignore_mocks = false
+
+[[prohibited_patterns]]
+name = "no-tls-bypass"
+description = "Disallow insecure TLS verification bypasses in configs and workflows"
+pattern = '''(?:NODE_TLS_REJECT_UNAUTHORIZED\s*[:=]\s*["']?0|strict-ssl\s*=\s*["']?false)'''
+pattern_type = "regex"
+include = ["**/.npmrc", "**/.gitea/**/*.yaml", "scripts/**/*.ts"]
+exclude = [".cddmrules.toml"]
+severity = "error"
+remediation = "Remove strict-ssl bypasses and configure internal CA trust."
 severity = "error"
 remediation = "Decompose oversized files into focused modular submodules or components (<= 500 lines)."
