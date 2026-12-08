@@ -5,16 +5,21 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use cddm_core::{
-    CoverageFormat, ScanConfig, correlate_coverage, load_coverage_report, parse_coverage_data,
-    run_scan,
+    CoverageFormat, DetailLevel, ScanConfig, correlate_coverage, load_coverage_report,
+    parse_coverage_data, project_coverage_summary, run_scan,
 };
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use crate::protocol::{JsonRpcResponse, make_error_response, make_text_response, rpc_errors};
+use super::helpers::{make_json_payload_response, parse_projection_options};
+use crate::protocol::{JsonRpcResponse, make_error_response, rpc_errors};
 
 /// Handle tool `cddm_correlate_coverage`: correlates test/runtime execution coverage with duplicate clones.
 pub async fn handle_correlate_coverage(id: Option<Value>, args: Option<&Value>) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     let report_content = args
         .and_then(|a| a.get("report_content"))
         .and_then(|c| c.as_str());
@@ -92,10 +97,10 @@ pub async fn handle_correlate_coverage(id: Option<Value>, args: Option<&Value>) 
         summary.metrics.retain(|m| m.total_combined_hits >= hits);
     }
 
-    make_text_response(
-        id,
-        serde_json::to_string_pretty(&summary).unwrap_or_default(),
-    )
+    match project_coverage_summary(&summary, &proj_opts) {
+        Ok(projected) => make_json_payload_response(id, &projected),
+        Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    }
 }
 
 /// Handle tool `cddm_detect_dead_clones`: finds duplicate code fragments with zero runtime executions.

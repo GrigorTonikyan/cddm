@@ -168,11 +168,19 @@ export const ScanResults: React.FC<ScanResultsProps> = ({ className = "" }) => {
   }, [results?.clone_clusters, searchTerm, minSimilarity, selectedLang, selectedCloneType, sortBy]);
 
   // Pagination Slice based on active viewMode
+  const totalPairsCount = results?.total_clones ?? results?.clone_pairs?.length ?? 0;
+  const totalClustersCount = results?.total_clusters ?? results?.clone_clusters?.length ?? 0;
   const activeItemsCount =
     viewMode === "pairs"
       ? filteredPairs.length
       : viewMode === "clusters"
         ? filteredClusters.length
+        : (deadCodeSummary?.total_dead_items ?? 0);
+  const totalUnfilteredCount =
+    viewMode === "pairs"
+      ? totalPairsCount
+      : viewMode === "clusters"
+        ? totalClustersCount
         : (deadCodeSummary?.total_dead_items ?? 0);
   const totalPages = Math.ceil(activeItemsCount / itemsPerPage) || 1;
 
@@ -282,7 +290,13 @@ export const ScanResults: React.FC<ScanResultsProps> = ({ className = "" }) => {
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" />
-                <span>Pairwise ({filteredPairs.length})</span>
+                <span>
+                  Pairwise (
+                  {filteredPairs.length < totalPairsCount
+                    ? `${filteredPairs.length} of ${totalPairsCount}`
+                    : filteredPairs.length}
+                  )
+                </span>
               </button>
               <button
                 type="button"
@@ -297,7 +311,13 @@ export const ScanResults: React.FC<ScanResultsProps> = ({ className = "" }) => {
                 }`}
               >
                 <Layers className="w-3.5 h-3.5" />
-                <span>N-Way Clusters ({filteredClusters.length})</span>
+                <span>
+                  N-Way Clusters (
+                  {filteredClusters.length < totalClustersCount
+                    ? `${filteredClusters.length} of ${totalClustersCount}`
+                    : filteredClusters.length}
+                  )
+                </span>
               </button>
               <button
                 type="button"
@@ -400,6 +420,9 @@ export const ScanResults: React.FC<ScanResultsProps> = ({ className = "" }) => {
               Showing {(currentPage - 1) * itemsPerPage + 1}–
               {Math.min(currentPage * itemsPerPage, activeItemsCount)} of{" "}
               {activeItemsCount.toLocaleString()} {viewMode === "pairs" ? "clones" : "clusters"}
+              {activeItemsCount < totalUnfilteredCount
+                ? ` (${totalUnfilteredCount.toLocaleString()} total)`
+                : ""}
             </div>
             <div className="flex items-center gap-2">
               <button

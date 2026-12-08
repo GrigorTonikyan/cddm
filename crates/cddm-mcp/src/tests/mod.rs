@@ -199,7 +199,12 @@ async fn test_mcp_tools_list() {
 #[tokio::test]
 async fn test_mcp_resources_list() {
     let resources = list_mcp_items(mcp_methods::RESOURCES_LIST, "resources").await;
-    assert_eq!(resources.len(), 14);
+    assert_eq!(resources.len(), 15);
+    assert!(
+        resources
+            .iter()
+            .any(|r| r["uri"] == mcp_resources::URI_AGENT_GUIDE)
+    );
 }
 
 async fn assert_resource_readable(uri: &str) {
@@ -221,6 +226,7 @@ async fn test_mcp_resources_read_endpoints() {
         mcp_resources::URI_WORKSPACE_TIMELINE,
         mcp_resources::URI_WORKSPACE_CLUSTERS,
         mcp_resources::URI_WORKSPACE_DEAD_CODE,
+        mcp_resources::URI_AGENT_GUIDE,
     ] {
         assert_resource_readable(uri).await;
     }

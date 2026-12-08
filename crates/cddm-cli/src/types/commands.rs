@@ -192,6 +192,9 @@ pub struct CoverageArgs {
     /// Filter clones exceeding this risk score threshold (0-100)
     #[arg(long)]
     pub risk_threshold: Option<f64>,
+
+    #[command(flatten)]
+    pub projection: super::CliProjectionArgs,
 }
 
 /// CLI Arguments for `cddm dead-code`
@@ -244,6 +247,9 @@ pub struct DeadCodeArgs {
     /// Path to custom architectural policy rules (.cddmrules.toml)
     #[arg(long)]
     pub rules: Option<PathBuf>,
+
+    #[command(flatten)]
+    pub projection: super::CliProjectionArgs,
 }
 
 /// CLI Arguments for `cddm prune`

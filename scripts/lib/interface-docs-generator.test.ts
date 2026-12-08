@@ -45,9 +45,9 @@ describe("Interface Documentation Generator", () => {
     expect(TUI_TABS_CATALOG[11]?.title).toBe("Dead Code");
   });
 
-  test("MCP catalog contains 33 tools and 14 resources", () => {
+  test("MCP catalog contains 33 tools and 15 resources", () => {
     expect(MCP_TOOLS_CATALOG.length).toBe(33);
-    expect(MCP_RESOURCES_CATALOG.length).toBe(14);
+    expect(MCP_RESOURCES_CATALOG.length).toBe(15);
   });
 
   test("WebUI dynamic discovery discovers all 22 modals on disk", () => {

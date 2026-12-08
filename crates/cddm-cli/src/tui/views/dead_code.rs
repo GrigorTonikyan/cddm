@@ -131,73 +131,112 @@ pub fn render_dead_code_view(frame: &mut Frame, app: &TuiApp, area: Rect) {
         .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
         .split(vertical_sections[2]);
 
-    let dead_entries = vec![
-        ListItem::new(vec![
-            Line::from(vec![
-                Span::styled(
-                    "[UNUSED EXPORT] ",
-                    Style::default()
-                        .fg(Color::Cyan)
-                        .add_modifier(Modifier::BOLD),
-                ),
-                Span::styled(
-                    "pub fn export_legacy_codec() [PKG: cddm-core] (crates/core/src/codec.rs:14-38)",
-                    Style::default().fg(Color::White),
-                ),
-            ]),
-            Line::from("  0 imports across sibling workspace packages | Action: Safe for pruning"),
-        ]),
-        ListItem::new(vec![
-            Line::from(vec![
-                Span::styled(
-                    "[UNREFERENCED] ",
-                    Style::default()
-                        .fg(Color::Yellow)
-                        .add_modifier(Modifier::BOLD),
-                ),
-                Span::styled(
-                    "fn calculate_legacy_checksum() [PKG: cddm-cli] (src/utils/crypto.rs:45-68)",
-                    Style::default().fg(Color::White),
-                ),
-            ]),
-            Line::from("  Saved: 24 LOC | Confidence: 95% | Action: Safe for immediate deletion"),
-        ]),
-        ListItem::new(vec![
-            Line::from(vec![
-                Span::styled(
-                    "[UNREACHABLE] ",
-                    Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
-                ),
-                Span::styled(
-                    "Statement after early return [PKG: cddm-core] (src/api/auth.rs:112-120)",
-                    Style::default().fg(Color::White),
-                ),
-            ]),
-            Line::from("  Saved: 9 LOC  | Confidence: 98% | Action: Remove dead block"),
-        ]),
-        ListItem::new(vec![
-            Line::from(vec![
-                Span::styled(
-                    "[DEAD CLONE] ",
-                    Style::default()
-                        .fg(Color::Magenta)
-                        .add_modifier(Modifier::BOLD),
-                ),
-                Span::styled(
-                    "ClonePair#8: src/legacy/v1.rs:30 <-> src/compat/v1.rs:42",
-                    Style::default().fg(Color::White),
-                ),
-            ]),
-            Line::from(
-                "  Saved: 48 LOC | 0 executions across test trace | Action: Prune duplicate",
+    let (dead_entries, list_title) = if let Some(ref dc) = app.dead_code_summary {
+        let max_items = 20usize;
+        let shown = dc.items.len().min(max_items);
+        let items: Vec<ListItem> = if dc.items.is_empty() {
+            vec![ListItem::new(
+                "  No dead code items detected in the analyzed workspace.",
+            )]
+        } else {
+            dc.items
+                .iter()
+                .take(max_items)
+                .map(|item| {
+                    let (badge, color) = match item.kind {
+                        cddm_core::dead_code::DeadCodeKind::UnreferencedFunction => {
+                            ("[UNREFERENCED] ", Color::Yellow)
+                        }
+                        cddm_core::dead_code::DeadCodeKind::UnreachableBlock => {
+                            ("[UNREACHABLE] ", Color::Red)
+                        }
+                        cddm_core::dead_code::DeadCodeKind::DeadClone => {
+                            ("[DEAD CLONE] ", Color::Magenta)
+                        }
+                        cddm_core::dead_code::DeadCodeKind::UncoveredFunction => {
+                            ("[UNCOVERED] ", Color::Cyan)
+                        }
+                        cddm_core::dead_code::DeadCodeKind::DeadBranch => {
+                            ("[DEAD BRANCH] ", Color::LightRed)
+                        }
+                    };
+                    ListItem::new(vec![
+                        Line::from(vec![
+                            Span::styled(
+                                badge,
+                                Style::default().fg(color).add_modifier(Modifier::BOLD),
+                            ),
+                            Span::styled(
+                                format!(
+                                    "{} ({}:{}-{})",
+                                    item.symbol_name,
+                                    item.file_path,
+                                    item.line_start,
+                                    item.line_end
+                                ),
+                                Style::default().fg(Color::White),
+                            ),
+                        ]),
+                        Line::from(format!(
+                            "  Saved: {} LOC | Confidence: {:.0}% | {}",
+                            item.estimated_lines_saved,
+                            item.confidence * 100.0,
+                            item.reason
+                        )),
+                    ])
+                })
+                .collect()
+        };
+        (
+            items,
+            format!(
+                " Detected Dead Code Candidates ({shown} of {} total) ",
+                dc.total_dead_items
             ),
-        ]),
-    ];
+        )
+    } else {
+        (
+            vec![
+                ListItem::new(vec![
+                    Line::from(vec![
+                        Span::styled(
+                            "[UNUSED EXPORT] ",
+                            Style::default()
+                                .fg(Color::Cyan)
+                                .add_modifier(Modifier::BOLD),
+                        ),
+                        Span::styled(
+                            "pub fn export_legacy_codec() [PKG: cddm-core] (crates/core/src/codec.rs:14-38)",
+                            Style::default().fg(Color::White),
+                        ),
+                    ]),
+                    Line::from(
+                        "  0 imports across sibling workspace packages | Action: Safe for pruning",
+                    ),
+                ]),
+                ListItem::new(vec![
+                    Line::from(vec![
+                        Span::styled(
+                            "[UNREFERENCED] ",
+                            Style::default()
+                                .fg(Color::Yellow)
+                                .add_modifier(Modifier::BOLD),
+                        ),
+                        Span::styled(
+                            "fn calculate_legacy_checksum() [PKG: cddm-cli] (src/utils/crypto.rs:45-68)",
+                            Style::default().fg(Color::White),
+                        ),
+                    ]),
+                    Line::from(
+                        "  Saved: 24 LOC | Confidence: 95% | Action: Safe for immediate deletion",
+                    ),
+                ]),
+            ],
+            " Detected Dead Code Candidates & Reachability (Preview) ".to_string(),
+        )
+    };
 
-    let action_list = List::new(dead_entries).block(create_titled_block(
-        " Detected Dead Code Candidates & Reachability ",
-        false,
-    ));
+    let action_list = List::new(dead_entries).block(create_titled_block(&list_title, false));
     frame.render_widget(action_list, bottom_split[0]);
 
     let guidance_text = vec![

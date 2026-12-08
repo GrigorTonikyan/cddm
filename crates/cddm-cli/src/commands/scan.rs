@@ -38,6 +38,7 @@ pub async fn run_scan_command(
     detect_type4: bool,
     include_ignored: bool,
     threads: Option<usize>,
+    projection: crate::types::CliProjectionArgs,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(min_score) = min_dry_score {
         validate_percentage("min-dry-score", min_score)?;
@@ -86,30 +87,42 @@ pub async fn run_scan_command(
 
     let result = run_scan(config, tx, cancel_flag).await?;
 
+    let default_detail = if matches!(format, OutputFormat::Json | OutputFormat::Ndjson) {
+        cddm_core::DetailLevel::Compact
+    } else {
+        cddm_core::DetailLevel::Standard
+    };
+    let proj_opts = projection
+        .to_projection_options(summary, default_detail)
+        .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+
     let rendered = match format {
         OutputFormat::Console => {
-            if summary {
+            if proj_opts.detail == cddm_core::DetailLevel::Compact {
                 format_compact_console_report(&result)
             } else {
                 format_console_report(&result)
             }
         }
-        OutputFormat::Json => {
-            if summary {
-                let compact = cddm_core::CompactScanResult::from_scan_result(&result, 5);
-                format_structured_json_output(&compact, false)?
-            } else {
-                format_structured_json_output(&result, false)?
-            }
+        OutputFormat::Json | OutputFormat::Ndjson => {
+            let projected = cddm_core::project_scan_result(&result, &proj_opts)
+                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+            format_structured_json_output(&projected, format == OutputFormat::Ndjson)?
         }
         OutputFormat::Markdown => format_markdown_report(&result),
-        OutputFormat::Sarif => format_sarif_report(&result)?,
-        OutputFormat::Ndjson => {
-            if summary {
-                let compact = cddm_core::CompactScanResult::from_scan_result(&result, 5);
-                format_structured_json_output(&compact, true)?
+        OutputFormat::Sarif => {
+            if projection.detail.is_some()
+                || projection.top.is_some()
+                || projection.max_bytes.is_some()
+                || projection.file_glob.is_some()
+                || projection.rule_id.is_some()
+            {
+                let sarif = cddm_core::generate_sarif_json(&result);
+                let projected = cddm_core::project_sarif_report(&sarif, &result, &proj_opts)
+                    .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+                format_structured_json_output(&projected, false)?
             } else {
-                format_structured_json_output(&result, true)?
+                format_sarif_report(&result)?
             }
         }
     };

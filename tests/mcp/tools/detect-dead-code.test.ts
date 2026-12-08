@@ -5,7 +5,7 @@ import { describe, expect, it } from "bun:test";
 import { executeTool } from "../helpers";
 
 describe("MCP Tool: cddm_detect_dead_code", () => {
-  it("should run polyglot dead code detection on workspace", async () => {
+  it("should run polyglot dead code detection in compact mode by default", async () => {
     const res = await executeTool("cddm_detect_dead_code", {
       directory: "crates/cddm-lsp",
       min_tokens: 50,
@@ -13,23 +13,29 @@ describe("MCP Tool: cddm_detect_dead_code", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res.summary_mode).toBe(true);
+    expect(res._meta).toBeDefined();
+    expect(res._meta.detail).toBe("compact");
     expect(typeof res.total_dead_items).toBe("number");
     expect(typeof res.dead_functions).toBe("number");
     expect(typeof res.unreachable_blocks).toBe("number");
     expect(typeof res.dead_clones).toBe("number");
     expect(typeof res.total_dead_lines).toBe("number");
     expect(typeof res.estimated_savings_pct).toBe("number");
-    expect(Array.isArray(res.items)).toBe(true);
+    expect(Array.isArray(res.top_items)).toBe(true);
+    expect(res.items).toBeUndefined();
   }, 30000);
 
-  it("should support running with default parameters", async () => {
+  it("should support running with default parameters and explicit detail='full'", async () => {
     const res = await executeTool("cddm_detect_dead_code", {
       directory: "crates/cddm-lsp",
+      detail: "full",
     });
 
     expect(res).toBeDefined();
     expect(typeof res.total_dead_items).toBe("number");
     expect(Array.isArray(res.items)).toBe(true);
+    expect(res._meta.detail).toBe("full");
   }, 30000);
 
   it("should not classify closing braces as unreachable statement dead code (Gitea Issue #144)", async () => {
@@ -51,6 +57,7 @@ describe("MCP Tool: cddm_detect_dead_code", () => {
         directory: tmpDir,
         min_tokens: 1,
         static_only: true,
+        detail: "full",
       });
 
       expect(res).toBeDefined();

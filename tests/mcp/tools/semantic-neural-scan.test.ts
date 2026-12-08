@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { executeTool } from "../helpers";
 
 describe("MCP Tool: cddm_semantic_neural_scan", () => {
-  it("should run in-process neural code embedding scan on workspace", async () => {
+  it("should run in-process neural code embedding scan in compact mode by default", async () => {
     const res = await executeTool("cddm_semantic_neural_scan", {
       directory: "crates/cddm-lsp",
       threshold: 0.85,
@@ -10,9 +10,25 @@ describe("MCP Tool: cddm_semantic_neural_scan", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res.summary_mode).toBe(true);
+    expect(res._meta).toBeDefined();
+    expect(res._meta.detail).toBe("compact");
     expect(typeof res.total_blocks_embedded).toBe("number");
     expect(typeof res.total_neural_pairs).toBe("number");
+    expect(Array.isArray(res.top_pairs)).toBe(true);
+  });
+
+  it("should return full pairs when detail='full'", async () => {
+    const res = await executeTool("cddm_semantic_neural_scan", {
+      directory: "crates/cddm-lsp",
+      threshold: 0.85,
+      dimension: 256,
+      detail: "full",
+    });
+
+    expect(res).toBeDefined();
     expect(Array.isArray(res.pairs)).toBe(true);
+    expect(res._meta.detail).toBe("full");
   });
 
   it("should compare two code snippets with cosine similarity", async () => {

@@ -12,10 +12,16 @@ describe("MCP Tool: scan_codebase", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res.summary_mode).toBe(true);
+    expect(res._meta).toBeDefined();
+    expect(res._meta.detail).toBe("compact");
+    expect(res._meta.max_bytes).toBe(16384);
     expect(typeof res.total_files).toBe("number");
     expect(typeof res.total_tokens).toBe("number");
     expect(typeof res.total_clones).toBe("number");
     expect(typeof res.dry_health_score).toBe("number");
+    expect(Array.isArray(res.top_clusters)).toBe(true);
+    expect(res.clone_pairs).toBeUndefined();
     expect(res.total_files).toBeGreaterThan(0);
     expect(res.dry_health_score).toBeGreaterThanOrEqual(0);
     expect(res.dry_health_score).toBeLessThanOrEqual(100);
@@ -139,6 +145,7 @@ describe("MCP Tool: scan_codebase", () => {
         rules: rulesPath,
         ignore_tests: false,
         ignore_mocks: false,
+        detail: "full",
       });
       expect(Array.isArray(res.policy_violations)).toBe(true);
       expect(res.policy_violations.length).toBe(1);
@@ -168,6 +175,7 @@ describe("MCP Tool: scan_codebase", () => {
         directory: dir,
         min_tokens: 10,
         min_dry_score: 100.0,
+        detail: "full",
       });
       expect(Array.isArray(res.policy_violations)).toBe(true);
       expect(
@@ -182,5 +190,18 @@ describe("MCP Tool: scan_codebase", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }, 30000);
+
+  it("should enforce max_bytes budget and pinpoint file_glob filter", async () => {
+    const res = await executeTool("scan_codebase", {
+      directory: "crates/cddm-lsp",
+      min_tokens: 30,
+      detail: "standard",
+      max_bytes: 2048,
+      file_glob: "**/*.rs",
+    });
+    expect(res._meta).toBeDefined();
+    expect(res._meta.max_bytes).toBe(2048);
+    expect(res._meta.returned_bytes).toBeLessThanOrEqual(2048);
   }, 30000);
 });

@@ -2,16 +2,20 @@ import { describe, expect, it } from "bun:test";
 import { executeTool } from "../helpers";
 
 describe("MCP Tool: cddm_check_policies", () => {
-  it("should evaluate duplication quality gate policies", async () => {
+  it("should evaluate duplication quality gate policies in compact mode by default", async () => {
     const res = await executeTool("cddm_check_policies", {
       directory: "crates/cddm-lsp",
       min_tokens: 50,
     });
 
     expect(res).toBeDefined();
+    expect(res.summary_mode).toBe(true);
     expect(typeof res.passed).toBe("boolean");
     expect(typeof res.total_violations).toBe("number");
-    expect(Array.isArray(res.violations)).toBe(true);
+    expect(Array.isArray(res.top_violations)).toBe(true);
+    expect(res.violations).toBeUndefined();
+    expect(res._meta).toBeDefined();
+    expect(res._meta.detail).toBe("compact");
   });
 
   it("should return compact policy evaluation when detail_level is compact", async () => {
@@ -45,6 +49,7 @@ remediation = "Use abstract server interface"
       directory: "crates/cddm-lsp",
       rules: tempRules,
       min_tokens: 50,
+      detail: "full",
     });
 
     expect(res).toBeDefined();
@@ -90,6 +95,7 @@ severity = "info"
       directory: ".",
       rules: tempRules,
       min_tokens: 50,
+      detail: "full",
     });
 
     expect(res).toBeDefined();
@@ -122,6 +128,7 @@ severity = "info"
       const defaultRes = await executeTool("cddm_check_policies", {
         directory: dir,
         rules: rulesPath,
+        detail: "full",
       });
       expect(defaultRes.passed).toBe(false);
       expect(defaultRes.error_count).toBe(1);
@@ -134,6 +141,7 @@ severity = "info"
         rules: rulesPath,
         ignore_tests: false,
         ignore_mocks: false,
+        detail: "full",
       });
       expect(includeTestsRes.passed).toBe(false);
       expect(includeTestsRes.error_count).toBe(2);
@@ -172,6 +180,7 @@ severity = "info"
         directory: dir,
         rules: rulesPath,
         min_tokens: 10,
+        detail: "full",
       });
       expect(res.passed).toBe(false);
       expect(

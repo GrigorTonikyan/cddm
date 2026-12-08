@@ -182,4 +182,28 @@ describe("MCP Dynamic Discovery & 1:1 Test Suite Mapping", () => {
     expect(unsubRes.error).toBeUndefined();
     expect((unsubRes.result as any)?.unsubscribed).toBe(true);
   });
+
+  it("should expose and read cddm://agent-guide MCP resource", async () => {
+    const listRes = await callMcpStdio({
+      jsonrpc: "2.0",
+      id: 11,
+      method: "resources/list",
+      params: {},
+    });
+    expect(listRes.error).toBeUndefined();
+    const resources = ((listRes.result as any)?.resources || []) as Array<{ uri: string }>;
+    expect(resources.some((r) => r.uri === "cddm://agent-guide")).toBe(true);
+
+    const readRes = await callMcpStdio({
+      jsonrpc: "2.0",
+      id: 12,
+      method: "resources/read",
+      params: { uri: "cddm://agent-guide" },
+    });
+    expect(readRes.error).toBeUndefined();
+    const contents = (readRes.result as any)?.contents || [];
+    expect(contents.length).toBeGreaterThan(0);
+    expect(contents[0].text).toContain("max_bytes");
+    expect(contents[0].text).toContain("_meta");
+  });
 });

@@ -65,9 +65,14 @@ fn render_policy_rules(frame: &mut Frame, app: &TuiApp, policy_cfg: &PolicyConfi
         "Tests & Mocks Ignored".to_string()
     };
 
+    let total_violations = app
+        .scan_result
+        .as_ref()
+        .map_or(0, |r| r.policy_violations.len());
+    let max_rendered_violations = 25usize;
     if let Some(res) = &app.scan_result {
         if !res.policy_violations.is_empty() {
-            for v in &res.policy_violations {
+            for v in res.policy_violations.iter().take(max_rendered_violations) {
                 let color = match v.severity {
                     cddm_core::PolicySeverity::Error => Color::Red,
                     cddm_core::PolicySeverity::Warning => Color::Yellow,
@@ -175,6 +180,18 @@ fn render_policy_rules(frame: &mut Frame, app: &TuiApp, policy_cfg: &PolicyConfi
         );
     }
 
+    let title = if total_violations > max_rendered_violations {
+        format!(
+            " Architectural Boundary Rules ({max_rendered_violations} of {total_violations} violations) "
+        )
+    } else if total_violations > 0 {
+        format!(
+            " Architectural Boundary Rules ({total_violations} of {total_violations} violations) "
+        )
+    } else {
+        " Architectural Boundary Rules (.cddmrules.toml) ".to_string()
+    };
+
     let table = Table::new(
         rows,
         [
@@ -190,10 +207,7 @@ fn render_policy_rules(frame: &mut Frame, app: &TuiApp, policy_cfg: &PolicyConfi
                 .add_modifier(Modifier::BOLD),
         ),
     )
-    .block(create_titled_block(
-        " Architectural Boundary Rules (.cddmrules.toml) ",
-        false,
-    ));
+    .block(create_titled_block(&title, false));
 
     frame.render_widget(table, area);
 }

@@ -97,6 +97,7 @@ async fn run_app(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 enable_type4,
                 args.include_ignored,
                 args.threads,
+                args.projection,
             )
             .await?;
         }
@@ -136,6 +137,7 @@ async fn run_app(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 args.cross_language,
                 args.include_ignored,
                 args.matrix,
+                args.projection,
             )
             .await?;
         }
@@ -153,6 +155,7 @@ async fn run_app(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 args.hnsw,
                 args.sq8,
                 args.threads,
+                args.projection,
             )?;
         }
 

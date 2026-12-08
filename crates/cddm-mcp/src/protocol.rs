@@ -125,6 +125,15 @@ pub mod mcp_tools {
     pub const PARAM_MAX_DUPLICATION_PCT: &str = "max_duplication_pct";
     pub const PARAM_FAIL_ON_FINDINGS: &str = "fail_on_findings";
     pub const PARAM_MAX_ITEMS: &str = "max_items";
+    pub const PARAM_DETAIL: &str = "detail";
+    pub const PARAM_DETAIL_LEVEL: &str = "detail_level";
+    pub const PARAM_SUMMARY_ONLY: &str = "summary_only";
+    pub const PARAM_TOP_K: &str = "top_k";
+    pub const PARAM_FIELDS: &str = "fields";
+    pub const PARAM_MAX_BYTES: &str = "max_bytes";
+    pub const PARAM_FILE_GLOB: &str = "file_glob";
+    pub const PARAM_RULE_ID: &str = "rule_id";
+    pub const PARAM_MIN_SEVERITY: &str = "min_severity";
 }
 
 macro_rules! define_mcp_constants {
@@ -150,7 +159,9 @@ pub mod mcp_resources {
         URI_WORKSPACE_COVERAGE => "cddm://workspace/coverage",
         URI_WORKSPACE_DEAD_CODE => "cddm://workspace/dead_code",
         URI_WORKSPACE_NEURAL_EMBEDDINGS => "cddm://workspace/neural_embeddings",
+        URI_AGENT_GUIDE => "cddm://agent-guide",
         MIME_APPLICATION_JSON => "application/json",
+        MIME_TEXT_MARKDOWN => "text/markdown",
     }
 }
 

@@ -1,15 +1,22 @@
 #![forbid(unsafe_code)]
 
 use cddm_core::dead_code::{DeadCodeConfig, run_dead_code_detection};
-use cddm_core::{DeadCodeGate, PolicyEngine, apply_dead_code_gate};
+use cddm_core::{
+    DeadCodeGate, DetailLevel, PolicyEngine, apply_dead_code_gate, project_dead_code_summary,
+};
 use serde_json::Value;
 
+use super::helpers::{make_json_payload_response, parse_projection_options};
 use crate::protocol::{
     JsonRpcResponse, make_error_response, make_text_response, mcp_tools, rpc_errors,
 };
 
 /// Handle tool `cddm_detect_dead_code`: finds unreferenced functions, unreachable blocks, and dead clones.
 pub async fn handle_detect_dead_code(id: Option<Value>, args: Option<&Value>) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     let (directory, _) = crate::tools::helpers::parse_dir_and_tokens(args);
     let min_tokens = crate::tools::helpers::get_usize_param(args, "min_tokens", 30);
     let static_only = crate::tools::helpers::get_bool_param(args, "static_only", false);
@@ -45,12 +52,9 @@ pub async fn handle_detect_dead_code(id: Option<Value>, args: Option<&Value>) ->
             if let Some(ref gate_spec) = gate {
                 apply_dead_code_gate(&mut summary, gate_spec);
             }
-            if crate::tools::helpers::is_summary_requested(args) {
-                let compact = cddm_core::CompactDeadCodeSummary::from_summary(&summary, 5);
-                crate::tools::helpers::make_json_payload_response(id, &compact)
-            } else {
-                let json_str = serde_json::to_string_pretty(&summary).unwrap_or_default();
-                make_text_response(id, json_str)
+            match project_dead_code_summary(&summary, &proj_opts) {
+                Ok(projected) => make_json_payload_response(id, &projected),
+                Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
             }
         }
         Err(err) => make_error_response(id, rpc_errors::INTERNAL_ERROR, err.to_string()),

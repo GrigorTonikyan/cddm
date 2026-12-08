@@ -1,12 +1,14 @@
 #![forbid(unsafe_code)]
 
-use super::helpers::{get_bool_arg, get_str_arg, get_usize_arg};
+use super::helpers::{
+    get_bool_arg, get_str_arg, get_usize_arg, make_json_payload_response, parse_projection_options,
+};
 use crate::protocol::{
     JsonRpcResponse, make_error_response, make_text_response, mcp_tools, rpc_errors,
 };
 use cddm_core::{
-    PolicyEngine, PolicyEvaluationOptions, ScanConfig, SuppressionEngine,
-    evaluate_dead_code_policy, run_scan,
+    DetailLevel, PolicyEngine, PolicyEvaluationOptions, ScanConfig, SuppressionEngine,
+    evaluate_dead_code_policy, project_policy_result, run_scan,
 };
 use serde_json::json;
 use std::path::Path;
@@ -86,6 +88,10 @@ pub async fn handle_check_policies(
     id: Option<serde_json::Value>,
     args: Option<&serde_json::Value>,
 ) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     let (dir, min_tokens) = crate::tools::helpers::parse_dir_and_tokens(args);
     let rules_path = args
         .and_then(|a| a.get(mcp_tools::PARAM_RULES))
@@ -156,11 +162,9 @@ pub async fn handle_check_policies(
                     );
                 }
             }
-            if crate::tools::helpers::is_summary_requested(args) {
-                let compact = cddm_core::CompactPolicyResult::from_evaluation(&eval, 5);
-                crate::tools::helpers::make_json_payload_response(id, &compact)
-            } else {
-                make_text_response(id, serde_json::to_string_pretty(&eval).unwrap_or_default())
+            match project_policy_result(&eval, &proj_opts) {
+                Ok(projected) => make_json_payload_response(id, &projected),
+                Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
             }
         }
         Err(err) => make_error_response(

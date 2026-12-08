@@ -49,9 +49,25 @@ pub async fn handle_coverage_command(args: CoverageArgs) -> Result<(), Box<dyn E
         correlation.metrics.retain(|m| m.risk_score >= threshold);
     }
 
-    match args.format.to_lowercase().as_str() {
-        "json" => {
-            println!("{}", serde_json::to_string_pretty(&correlation)?);
+    let fmt_lower = args.format.to_lowercase();
+    let is_json = fmt_lower == "json" || fmt_lower == "ndjson";
+    let proj_opts = args
+        .projection
+        .to_projection_options(
+            false,
+            if is_json {
+                cddm_core::DetailLevel::Compact
+            } else {
+                cddm_core::DetailLevel::Standard
+            },
+        )
+        .map_err(|e| -> Box<dyn Error> { e.into() })?;
+
+    match fmt_lower.as_str() {
+        "json" | "ndjson" => {
+            let projected = cddm_core::project_coverage_summary(&correlation, &proj_opts)
+                .map_err(|e| -> Box<dyn Error> { e.into() })?;
+            crate::formatters::print_structured_json_output(&projected, fmt_lower == "ndjson")?;
         }
         "markdown" | "md" => {
             print_markdown_summary(&correlation);

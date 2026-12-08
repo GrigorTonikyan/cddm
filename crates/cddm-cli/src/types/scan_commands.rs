@@ -122,6 +122,9 @@ pub struct ScanArgs {
     /// Maximum number of parallel worker threads to utilize (default: all logical cores)
     #[arg(short = 'j', long)]
     pub threads: Option<usize>,
+
+    #[command(flatten)]
+    pub projection: super::CliProjectionArgs,
 }
 
 /// CLI Arguments for `cddm diff`
@@ -216,6 +219,9 @@ pub struct DiffArgs {
     /// Multi-branch clone drift matrix comparison across multiple revisions (comma-separated list)
     #[arg(long, value_delimiter = ',')]
     pub matrix: Vec<String>,
+
+    #[command(flatten)]
+    pub projection: super::CliProjectionArgs,
 }
 
 /// CLI Arguments for `cddm semantic`
@@ -264,6 +270,9 @@ pub struct SemanticArgs {
     /// Maximum number of parallel worker threads to utilize (default: all logical cores)
     #[arg(short = 'j', long)]
     pub threads: Option<usize>,
+
+    #[command(flatten)]
+    pub projection: super::CliProjectionArgs,
 }
 
 /// CLI Arguments for `cddm refactor`

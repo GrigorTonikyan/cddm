@@ -33,6 +33,7 @@ pub async fn run_diff_command(
     cross_language: bool,
     include_ignored: bool,
     matrix: Vec<String>,
+    projection: crate::types::CliProjectionArgs,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if !matrix.is_empty() {
         let mut branches = vec![base_ref];
@@ -85,15 +86,29 @@ pub async fn run_diff_command(
     let diff_result =
         run_diff_scan(&base_ref, target_ref.as_deref(), config, tx, cancel_flag).await?;
 
+    let default_detail = if matches!(format, OutputFormat::Json | OutputFormat::Ndjson) {
+        cddm_core::DetailLevel::Compact
+    } else {
+        cddm_core::DetailLevel::Standard
+    };
+    let proj_opts = projection
+        .to_projection_options(false, default_detail)
+        .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+
     let rendered = match format {
         OutputFormat::Console => format_diff_console_report(&diff_result),
-        OutputFormat::Json => format_structured_json_output(&diff_result, false)?,
+        OutputFormat::Json | OutputFormat::Ndjson => {
+            let projected = cddm_core::project_diff_result(&diff_result, &proj_opts)
+                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+            format_structured_json_output(&projected, format == OutputFormat::Ndjson)?
+        }
         OutputFormat::Markdown => format_diff_markdown_report(&diff_result),
         OutputFormat::Sarif => {
             eprintln!("Warning: SARIF format for diff scanning falls back to JSON");
-            format_structured_json_output(&diff_result, false)?
+            let projected = cddm_core::project_diff_result(&diff_result, &proj_opts)
+                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+            format_structured_json_output(&projected, false)?
         }
-        OutputFormat::Ndjson => format_structured_json_output(&diff_result, true)?,
     };
     emit_report_output(&rendered, output.as_deref(), "Differential scan report")?;
 
