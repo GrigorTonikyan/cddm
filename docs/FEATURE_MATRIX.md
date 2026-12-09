@@ -1,7 +1,7 @@
 # CDDM — Exhaustive Feature Matrix & Test Verification Record
 
 > Every feature variant maps to a real test with actual file paths and empirically verified results.
-> Last verified: 2026-08-27 | Rust: 445 #[test] units | WebUI: 341 tests across 79 suites | Scripts & MCP: 271 tests across 68 suites | CI Workflows: PASS
+> Last verified: 2026-08-27 | Rust: 445 #[test] units | WebUI: 341 tests across 79 suites | Scripts & MCP: 280 tests across 69 suites | CI Workflows: PASS
 
 ---
 
@@ -444,7 +444,7 @@
 
 ---
 
-## 3. Repository Scripts & MCP Protocol — Bun Test Suites (271 tests across 68 suites)
+## 3. Repository Scripts & MCP Protocol — Bun Test Suites (280 tests across 69 suites)
 
 ### Repository Tooling & Automation Suites
 
@@ -456,7 +456,7 @@
 | interface-docs-generator      | `scripts/lib/interface-docs-generator.test.ts` | 6 tests    | PASS   |
 | npm-registry                  | `scripts/lib/npm-registry.test.ts`             | 3 tests    | PASS   |
 | publisher-config              | `scripts/lib/publisher-config.test.ts`         | 6 tests    | PASS   |
-| release-notes-engine          | `scripts/lib/release-notes-engine.test.ts`     | 8 tests    | PASS   |
+| release-notes-engine          | `scripts/lib/release-notes-engine.test.ts`     | 9 tests    | PASS   |
 | step-runner                   | `scripts/lib/step-runner.test.ts`              | 4 tests    | PASS   |
 | test-matrix-generator         | `scripts/lib/test-matrix-generator.test.ts`    | 3 tests    | PASS   |
 | version-updater               | `scripts/lib/version-updater.test.ts`          | 4 tests    | PASS   |
@@ -471,6 +471,7 @@
 | 4-Pillar Feature Parity       | `scripts/tests/feature-parity.test.ts`         | 2 tests    | PASS   |
 | File Length Cap & Modularity  | `scripts/tests/file-length.test.ts`            | 7 tests    | PASS   |
 | mcp-manual-audit              | `scripts/tests/mcp-manual-audit.test.ts`       | 0 tests    | PASS   |
+| mirror-github-releases        | `scripts/tests/mirror-github-releases.test.ts` | 8 tests    | PASS   |
 | monitor-ci                    | `scripts/tests/monitor-ci.test.ts`             | 2 tests    | PASS   |
 | Zero-Emoji Policy             | `scripts/tests/no-emojis.test.ts`              | 9 tests    | PASS   |
 | npm-wrapper                   | `scripts/tests/npm-wrapper.test.ts`            | 3 tests    | PASS   |

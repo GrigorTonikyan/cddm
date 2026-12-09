@@ -11,6 +11,7 @@ import { dispatchDistribution } from "./dispatch-distribution";
 import { getVcsAuthHeader, verifyCargoChannels } from "./lib/cargo-registry";
 import { parseSha256SumsValidated } from "./lib/distribution-manifests";
 import { ensureSignedReleaseTag } from "./lib/gitea-git-transport";
+import { discoverGitHubMirrorSlug } from "./lib/github-mirror";
 import { verifyNpmChannels } from "./lib/npm-registry";
 import { resolvePublisherConfig } from "./lib/publisher-config";
 import { generateReleaseNotes } from "./lib/release-notes-engine";
@@ -82,6 +83,8 @@ export interface ReleaseOptions {
   deleteAssetId?: number;
   dispatchPackages?: boolean;
   writeNotesPath?: string;
+  mirrorGithub?: boolean;
+  mirrorRepo?: string;
 }
 
 export interface GiteaReleaseResponse {
@@ -91,7 +94,12 @@ export interface GiteaReleaseResponse {
   body: string;
   draft: boolean;
   prerelease: boolean;
-  assets?: Array<{ id: number; name: string; download_url: string }>;
+  assets?: Array<{
+    id: number;
+    name: string;
+    download_url?: string;
+    browser_download_url?: string;
+  }>;
 }
 
 export function parseArgs(args: string[]): ReleaseOptions {
@@ -111,6 +119,8 @@ export function parseArgs(args: string[]): ReleaseOptions {
   let deleteAssetId: number | undefined;
   let dispatchPackages = false;
   let writeNotesPath: string | undefined;
+  let mirrorGithub = false;
+  let mirrorRepo: string | undefined;
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -123,6 +133,7 @@ export function parseArgs(args: string[]): ReleaseOptions {
     else if (arg === "--draft") draft = true;
     else if (arg === "--prerelease") prerelease = true;
     else if (arg === "--dispatch-packages") dispatchPackages = true;
+    else if (arg === "--mirror-github") mirrorGithub = true;
     else if (arg === "--tag" && args[i + 1]) tag = args[++i]!;
     else if (arg === "--target" && args[i + 1]) target = args[++i]!;
     else if (arg === "--host" && args[i + 1]) host = args[++i]!;
@@ -130,12 +141,14 @@ export function parseArgs(args: string[]): ReleaseOptions {
     else if (arg === "--dist-dir" && args[i + 1]) distDir = args[++i]!;
     else if (arg === "--title" && args[i + 1]) title = args[++i]!;
     else if (arg === "--write-notes" && args[i + 1]) writeNotesPath = args[++i]!;
+    else if (arg === "--mirror-repo" && args[i + 1]) mirrorRepo = args[++i]!;
     else if (arg === "--delete-asset" && args[i + 1])
       deleteAssetId = Number.parseInt(args[++i]!, 10);
   }
 
   const releaseBody = generateReleaseNotes(tag.replace(/^v/, ""), {
     milestoneTitle: title,
+    ...(mirrorGithub && mirrorRepo ? { mirrorHost: "github.com", mirrorRepo } : {}),
   });
 
   return {
@@ -153,6 +166,8 @@ export function parseArgs(args: string[]): ReleaseOptions {
     deleteAssetId,
     dispatchPackages,
     writeNotesPath,
+    mirrorGithub,
+    mirrorRepo,
   };
 }
 
@@ -373,12 +388,24 @@ export async function runPublishPipeline(options: ReleaseOptions): Promise<void>
     console.log(
       `NPM Channels:      gitea=${npmChannels.gitea ? "live" : "unavailable"}, npmjs=${npmChannels.npmjs ? "live" : "unavailable"}`,
     );
+    let resolvedMirrorRepo = options.mirrorRepo;
+    if (options.mirrorGithub && !resolvedMirrorRepo) {
+      resolvedMirrorRepo =
+        (await discoverGitHubMirrorSlug({
+          host: options.host,
+          repo: options.repo,
+          token: options.token,
+        })) ?? undefined;
+    }
     effectiveOptions = {
       ...options,
       body: generateReleaseNotes(cleanVersion, {
         milestoneTitle: options.title,
         cargoChannels,
         npmChannels,
+        ...(options.mirrorGithub && resolvedMirrorRepo
+          ? { mirrorHost: "github.com", mirrorRepo: resolvedMirrorRepo }
+          : {}),
       }),
     };
   }

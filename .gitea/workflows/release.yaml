@@ -377,10 +377,7 @@ jobs:
       - name: Install Workspace Dependencies
         run: bun install --frozen-lockfile || bun install
 
-      # Consumer isolation for gt-dev/actions#47 (unindented heredocs at lines 841-868 in
-      # publish-release/action.yaml cause act-runner YAML parse failure at line 845) and
-      # gt-dev/actions#42 (multi-binary companion executable entries).
-      - name: Publish Binary-Whitelisted Gitea Release
+      - name: Generate Rich Gitea & GitHub Release Notes
         id: release_meta
         env:
           GITHUB_SERVER_URL: ${{ github.server_url }}
@@ -395,21 +392,39 @@ jobs:
             TAG_NAME="v$(bun scripts/version.ts --get-current)"
           fi
           echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
-          bun scripts/publish-release.ts --tag "${TAG_NAME}" --dist-dir "dist-release"
+          mkdir -p ./release-notes
+          bun scripts/publish-release.ts --tag "${TAG_NAME}" --title "Release ${TAG_NAME}" --write-notes "release-notes/gitea.md"
+          bun scripts/publish-release.ts --tag "${TAG_NAME}" --title "Release ${TAG_NAME}" --mirror-github --write-notes "release-notes/github.md"
 
-      - name: Dispatch Multi-Binary Package Manifests via Least-Privilege Deploy Keys
+      # Pinned to PR #62 commit on gt-dev/actions until gt-dev/actions#63 tags v1.17.0 / moves @v1
+      # and accepts GH_MIRROR_TOKEN natively without remapping GITHUB_MIRROR_TOKEN.
+      - name: Publish Gitea Release, Package Manifests & Mirror to GitHub
+        uses: self:gt-dev/actions/publish-release@fd9fdac3f0690b9c9d5e8948cac77907c46645ac
+        with:
+          tag: ${{ steps.release_meta.outputs.tag_name }}
+          app: cddm
+          binary-name: cddm
+          extra-binaries: "cddm-mcp,cddm-lsp"
+          artifacts-dir: dist-release
+          title: Release ${{ steps.release_meta.outputs.tag_name }}
+          body-file: release-notes/gitea.md
+          description: Polyglot Code De-Duplication Meister & Autonomous Refactoring Engine
+          license: MIT
+          homebrew-completions: "true"
+          dispatch-homebrew: "true"
+          dispatch-scoop: "true"
+          scoop-autoupdate: "true"
+          dispatch-winget: "true"
+          mirror-github: "true"
+          github-mirror-body-file: release-notes/github.md
         env:
-          GITHUB_SERVER_URL: ${{ github.server_url }}
-          GITEA_HOST: ${{ vars.GITEA_HOST }}
-          GITEA_REPO: ${{ github.repository }}
-          PACKAGE_PUBLISHER: ${{ vars.PUBLISHER || github.repository_owner }}
-          PACKAGE_PUBLISHER_NAME: ${{ vars.PUBLISHER_NAME }}
+          GITEA_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN || secrets.REGISTRY_TOKEN || secrets.GITEA_TOKEN || secrets.GITHUB_TOKEN }}
+          PUBLISHER: ${{ vars.PUBLISHER || github.repository_owner }}
+          PUBLISHER_NAME: ${{ vars.PUBLISHER_NAME }}
           HOMEBREW_TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO }}
           SCOOP_BUCKET_REPO: ${{ vars.SCOOP_BUCKET_REPO }}
           WINGET_REPO: ${{ vars.WINGET_REPO }}
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           SCOOP_BUCKET_DEPLOY_KEY: ${{ secrets.SCOOP_BUCKET_DEPLOY_KEY }}
           WINGET_DEPLOY_KEY: ${{ secrets.WINGET_DEPLOY_KEY }}
-          GITEA_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN || secrets.REGISTRY_TOKEN || secrets.GITEA_TOKEN || secrets.GITHUB_TOKEN }}
-        run: |
-          bun scripts/dispatch-distribution.ts --package cddm --tag "${{ steps.release_meta.outputs.tag_name }}" --dist-dir "dist-release"
+          GITHUB_MIRROR_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
