@@ -94,6 +94,23 @@ describe("release-notes-engine", () => {
     expect(validation.errors).toHaveLength(0);
   });
 
+  it("should point standalone binary links to mirror host when mirrorHost and mirrorRepo are specified", () => {
+    const notes = generateReleaseNotes("4.15.1", {
+      milestoneTitle: "Release v4.15.1",
+      mirrorHost: "github.com",
+      mirrorRepo: "example-user/cddm",
+    });
+
+    expect(notes).toContain(
+      "https://github.com/example-user/cddm/releases/download/v4.15.1/cddm-v4.15.1-x86_64-unknown-linux-gnu.tar.gz",
+    );
+    expect(notes).toContain(
+      "https://github.com/example-user/cddm/releases/download/v4.15.1/cddm-4.15.1.vsix",
+    );
+    expect(notes).toContain("Authoritative Single Source of Truth");
+    expect(validateReleaseNotesContent(notes).valid).toBe(true);
+  });
+
   it("should catch invalid release notes containing placeholder stubs, missing MCP, or unverified bare npx/brew commands", () => {
     const badNotes =
       "Automated semantic milestone release for v4.0.1.\n\nSee CHANGELOG.md for detailed component changes.\n\nnpx cddm-mcp\nbrew install cddm\n";

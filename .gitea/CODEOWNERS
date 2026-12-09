@@ -8,6 +8,7 @@
 /packaging/ @gt-dev
 /npm/ @gt-dev
 /scripts/publish-release.ts @gt-dev
+/scripts/mirror-github-releases.ts @gt-dev
 /scripts/publish-cargo.ts @gt-dev
 /scripts/publish-npm.ts @gt-dev
 /scripts/dispatch-distribution.ts @gt-dev

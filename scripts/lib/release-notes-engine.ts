@@ -21,6 +21,8 @@ export interface ReleaseNotesOptions {
   cargoChannels?: CargoChannelAvailability;
   npmChannels?: NpmChannelAvailability;
   wingetUpstream?: boolean;
+  mirrorHost?: string;
+  mirrorRepo?: string;
 }
 
 export interface ReleaseNotesValidationResult {
@@ -149,13 +151,17 @@ export function buildInstallationSection(
   version: string,
   options: Pick<
     ReleaseNotesOptions,
-    "rootDir" | "cargoChannels" | "npmChannels" | "wingetUpstream"
+    "rootDir" | "cargoChannels" | "npmChannels" | "wingetUpstream" | "mirrorHost" | "mirrorRepo"
   > = {},
 ): string {
   const cleanVersion = version.replace(/^v/, "").trim();
   const tag = `v${cleanVersion}`;
   const pubConfig = resolvePublisherConfig(options.rootDir);
   const repoUrl = `https://${pubConfig.vcsHost}/${pubConfig.vcsRepo}`;
+  const downloadRepoUrl =
+    options.mirrorHost && options.mirrorRepo
+      ? `https://${options.mirrorHost}/${options.mirrorRepo}`
+      : repoUrl;
   const cargoSnippet = buildCargoInstallSnippet(pubConfig, options.cargoChannels);
   const npmSnippet = buildNpmInstallSnippet(pubConfig, options.npmChannels);
   const firstChar = pubConfig.publisherId.charAt(0).toLowerCase();
@@ -169,9 +175,9 @@ export function buildInstallationSection(
 #### Standalone Prebuilt Binaries
 Download standalone binaries containing \`cddm\` (CLI), \`cddm-mcp\` (MCP Server), and \`cddm-lsp\` (Language Server):
 
-- **Linux (x86_64)**: [\`cddm-${tag}-x86_64-unknown-linux-gnu.tar.gz\`](${repoUrl}/releases/download/${tag}/cddm-${tag}-x86_64-unknown-linux-gnu.tar.gz)
-- **Windows (x86_64)**: [\`cddm-${tag}-x86_64-pc-windows-msvc.zip\`](${repoUrl}/releases/download/${tag}/cddm-${tag}-x86_64-pc-windows-msvc.zip)
-- **VS Code Extension**: [\`cddm-${cleanVersion}.vsix\`](${repoUrl}/releases/download/${tag}/cddm-${cleanVersion}.vsix)
+- **Linux (x86_64)**: [\`cddm-${tag}-x86_64-unknown-linux-gnu.tar.gz\`](${downloadRepoUrl}/releases/download/${tag}/cddm-${tag}-x86_64-unknown-linux-gnu.tar.gz)
+- **Windows (x86_64)**: [\`cddm-${tag}-x86_64-pc-windows-msvc.zip\`](${downloadRepoUrl}/releases/download/${tag}/cddm-${tag}-x86_64-pc-windows-msvc.zip)
+- **VS Code Extension**: [\`cddm-${cleanVersion}.vsix\`](${downloadRepoUrl}/releases/download/${tag}/cddm-${cleanVersion}.vsix)
 - **SHA-256 Checksums**: Verify all package downloads with \`SHA256SUMS.txt\`.
 
 #### Ecosystem Package Managers
@@ -215,6 +221,8 @@ export function generateReleaseNotes(version: string, options: ReleaseNotesOptio
           cargoChannels: options.cargoChannels,
           npmChannels: options.npmChannels,
           wingetUpstream: options.wingetUpstream,
+          mirrorHost: options.mirrorHost,
+          mirrorRepo: options.mirrorRepo,
         })}`
       : "";
 

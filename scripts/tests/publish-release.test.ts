@@ -40,6 +40,9 @@ describe("Gitea Release Publisher Engine", () => {
       "feat/my-branch",
       "--write-notes",
       "release-notes.md",
+      "--mirror-github",
+      "--mirror-repo",
+      "example-user/myrepo",
       "--dry-run",
       "--draft",
     ]);
@@ -48,6 +51,11 @@ describe("Gitea Release Publisher Engine", () => {
     expect(customOpts.tag).toBe("v2.0.0");
     expect(customOpts.target).toBe("feat/my-branch");
     expect(customOpts.writeNotesPath).toBe("release-notes.md");
+    expect(customOpts.mirrorGithub).toBe(true);
+    expect(customOpts.mirrorRepo).toBe("example-user/myrepo");
+    expect(customOpts.body).toContain(
+      "https://github.com/example-user/myrepo/releases/download/v2.0.0/",
+    );
     expect(customOpts.dryRun).toBe(true);
     expect(customOpts.draft).toBe(true);
   });

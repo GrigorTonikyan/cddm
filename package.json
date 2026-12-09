@@ -1,6 +1,6 @@
 {
   "name": "cddm-workspace",
-  "version": "4.15.1",
+  "version": "4.16.0",
   "private": true,
   "description": "Root workspace scripts for CDDM (Code De-Duplication Meister)",
   "scripts": {
@@ -49,6 +49,7 @@
     "package:vscode": "bun scripts/package-vscode.ts",
     "package:distribution": "bun scripts/package-distribution.ts",
     "release:publish": "bun scripts/publish-release.ts",
+    "release:mirror-github": "bun scripts/mirror-github-releases.ts",
     "release:dry-run": "bun scripts/publish-release.ts --dry-run",
     "publish:cargo": "bun scripts/publish-cargo.ts"
   },
