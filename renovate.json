@@ -1,7 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "CDDM Automated Dependency & Digest Pinning Configuration (Gitea SSoT)",
-  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":dependencyDashboard"],
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":dependencyDashboard",
+    "group:vitePlus"
+  ],
   "labels": ["dependencies", "security"],
   "rangeStrategy": "bump",
   "lockFileMaintenance": {

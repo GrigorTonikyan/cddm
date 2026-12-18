@@ -1,7 +1,7 @@
 {
   "name": "cddm",
   "displayName": "CDDM — Code De-Duplication Meister",
-  "version": "4.16.0",
+  "version": "4.16.1",
   "description": "Real-time polyglot code clone detection, DRY health scoring, embedded Studio WebUI, and automated deduplication refactoring for VS Code, Cursor, and Antigravity.",
   "categories": [
     "Linters",
@@ -30,12 +30,12 @@
     "watch": "tsc -w -p ."
   },
   "dependencies": {
-    "vscode-languageclient": "^10.1.2"
+    "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "@types/vscode": "1.146.0",
-    "typescript": "^7.0.2"
+    "@types/node": "^26.6.12",
+    "@types/vscode": "1.150.0",
+    "typescript": "^7.1.2"
   },
   "contributes": {
     "viewsContainers": {
