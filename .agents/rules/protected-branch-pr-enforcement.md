@@ -19,7 +19,9 @@ For every task, fix, refactor, or feature:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ 1. Discover / Create Issue via forge-client MCP (`gitea_list/create_issue`)        │
+│ 0. Pre-Task CI Health Audit (`vcs_list_runs` on main/tags/scheduled jobs)   │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ 1. Discover / Create Issue via forge-client MCP (`gitea_list/create_issue`) │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 2. Create Issue-Derived Branch: `git checkout -b <type>/issue-<id>-<desc>`   │
 ├─────────────────────────────────────────────────────────────────────────────┤
@@ -34,6 +36,8 @@ For every task, fix, refactor, or feature:
 │ 7. Verify CI Quality Gate via forge-client MCP (`gitea_wait_for_ci_gate`)           │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 8. Merge via forge-client MCP (`gitea_merge_pr`) -> Auto-Tag `vX.Y.Z` Release CI   │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ 9. Verify Post-Merge Release Pipeline & Mirror Settled Green (Zero Failures)│
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -53,3 +57,4 @@ All working branches MUST strictly adhere to the canonical naming format derived
 2. **Never Bypass CI Gates**: All commits and PRs must satisfy CI quality gates verified through `gitea_wait_for_ci_gate` or `gitea_get_commit_statuses`.
 3. **API Merge Endpoint**: All merges MUST be executed via forge-client MCP (`gitea_merge_pr`) or `forge-client pr merge <id> --delete-branch`.
 4. **Traceability & Automated Tag Release**: This ensures Gitea automatically marks the PR as merged, attaches all CI workflow logs to the PR, auto-closes the linked issue, and triggers `auto-tag-release` in `.gitea/workflows/auto-tag-release.yaml` to cut the release tag `vX.Y.Z` and publish distribution assets.
+5. **Post-Merge Release Verification & Pre-Task Audit**: Never mark a release-bumping task complete solely upon PR merge—verify that post-merge `auto-tag-release` and `release.yaml` complete cleanly (`conclusion: "success"` across all jobs and GitHub release mirror synced). Before starting any subsequent task, audit `vcs_list_runs` (`limit: 10`) and remediate or track any prior failed runs first.

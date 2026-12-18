@@ -33,7 +33,8 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(existsSync(join(ROOT, ".gitea/workflows/renovate.yaml"))).toBeTrue();
     const renovateYaml = readRepoFile(".gitea/workflows/renovate.yaml");
     expect(renovateYaml).toContain("schedule:");
-    expect(renovateYaml).toContain("renovate");
+    expect(renovateYaml).toContain("bunx renovate");
+    expect(renovateYaml).not.toContain("npx");
   });
 
   it("hardens release.yaml without setup-buildx-action or hardcoded host fallbacks", () => {
@@ -43,6 +44,7 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(releaseYaml).not.toContain("|| 'git.gt-web-dev.com'");
     expect(releaseYaml).toContain("self:gt-dev/actions/docker-build-push@v1");
     expect(releaseYaml).toContain("self:gt-dev/actions/publish-release@");
+    expect(releaseYaml).toContain("scripts/mirror-github-releases.ts --ensure-tag");
     expect(releaseYaml).toContain('mirror-github: "true"');
     expect(releaseYaml).toContain("GH_MIRROR_TOKEN");
     expect(releaseYaml).toContain("publish-npm:");

@@ -13,6 +13,7 @@ import { basename, join, resolve } from "node:path";
 import {
   adaptReleaseNotesForGitHub,
   discoverGitHubMirrorSlug,
+  ensureTagSyncedOnGitHub,
   resolveGitHubMirrorToken,
   syncSingleReleaseToGitHub,
   verifyChecksumsInDir,
@@ -30,6 +31,8 @@ export interface MirrorCliOptions {
   githubRepo?: string;
   githubToken?: string;
   tag?: string;
+  targetSha?: string;
+  ensureTag: boolean;
   all: boolean;
   limit: number;
   distDir?: string;
@@ -59,7 +62,8 @@ export function parseArgs(args: string[]): MirrorCliOptions {
       arg === "--dry-run" ||
       arg === "--all" ||
       arg === "--backfill" ||
-      arg === "--force-assets"
+      arg === "--force-assets" ||
+      arg === "--ensure-tag"
     ) {
       flags.add(arg);
       continue;
@@ -80,6 +84,8 @@ export function parseArgs(args: string[]): MirrorCliOptions {
     githubRepo: values["--github-repo"] ?? process.env.GITHUB_MIRROR_REPO,
     githubToken: resolveGitHubMirrorToken(),
     tag: values["--tag"],
+    targetSha: values["--target-sha"],
+    ensureTag: flags.has("--ensure-tag"),
     all: flags.has("--all") || flags.has("--backfill"),
     limit: Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 50,
     distDir: values["--dist-dir"],
@@ -309,8 +315,44 @@ export async function runMirrorPipeline(
   return outcomes;
 }
 
+async function ensureMirrorTagOnly(options: MirrorCliOptions): Promise<void> {
+  if (!options.tag) {
+    throw new Error("Specify --tag <vX.Y.Z> with --ensure-tag.");
+  }
+  const githubRepo = await discoverGitHubMirrorSlug({
+    host: options.giteaHost,
+    repo: options.giteaRepo,
+    token: options.giteaToken,
+    overrideRepo: options.githubRepo,
+  });
+  if (!githubRepo) {
+    throw new Error(
+      `Could not resolve GitHub push mirror for ${options.giteaRepo}. Configure a GitHub push mirror or pass --github-repo.`,
+    );
+  }
+  if (!options.githubToken) {
+    throw new Error(
+      "Missing GitHub authentication token. Set GH_MIRROR_TOKEN or authenticate with `gh auth login`.",
+    );
+  }
+  await ensureTagSyncedOnGitHub({
+    giteaHost: options.giteaHost,
+    giteaRepo: options.giteaRepo,
+    giteaToken: options.giteaToken,
+    githubRepo,
+    githubToken: options.githubToken,
+    tag: options.tag,
+    targetSha: options.targetSha,
+  });
+  console.log(`[PASS] Confirmed tag ${options.tag} on github.com/${githubRepo}`);
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
+  if (options.ensureTag) {
+    await ensureMirrorTagOnly(options);
+    return;
+  }
   if (!options.tag && !options.all) {
     throw new Error("Specify either --tag <vX.Y.Z> or --all to mirror Gitea releases to GitHub.");
   }

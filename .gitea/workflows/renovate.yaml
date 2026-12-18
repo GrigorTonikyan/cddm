@@ -40,4 +40,4 @@ jobs:
           RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN || secrets.RELEASE_BOT_TOKEN || secrets.GITEA_TOKEN }}
           GITHUB_COM_TOKEN: ${{ secrets.GITHUB_COM_TOKEN }}
         run: |
-          npx --yes renovate
+          bunx renovate
