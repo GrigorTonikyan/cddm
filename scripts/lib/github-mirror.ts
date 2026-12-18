@@ -34,6 +34,7 @@ export interface MirrorReleaseParams {
   prerelease?: boolean;
   makeLatest?: boolean;
   forceAssets?: boolean;
+  targetSha?: string;
   assetPaths: string[];
   dryRun?: boolean;
   ghApiBase?: string;
@@ -180,6 +181,7 @@ export async function ensureTagSyncedOnGitHub(options: {
   githubRepo: string;
   githubToken: string;
   tag: string;
+  targetSha?: string;
   ghApiBase?: string;
   fetchFn?: typeof fetch;
   pollAttempts?: number;
@@ -197,15 +199,27 @@ export async function ensureTagSyncedOnGitHub(options: {
 
   const giteaHeaders: Record<string, string> = { Accept: "application/json" };
   if (options.giteaToken && options.giteaToken !== "token-placeholder") {
-    giteaHeaders.Authorization = `token ${options.giteaToken}`;
+    giteaHeaders.Authorization = options.giteaToken.includes(".")
+      ? `Bearer ${options.giteaToken}`
+      : `token ${options.giteaToken}`;
   }
-  await fetchFn(
-    `https://${options.giteaHost}/api/v1/repos/${options.giteaRepo}/push_mirrors-sync`,
-    {
-      method: "POST",
-      headers: giteaHeaders,
-    },
-  ).catch(() => undefined);
+  try {
+    const syncRes = await fetchFn(
+      `https://${options.giteaHost}/api/v1/repos/${options.giteaRepo}/push_mirrors-sync`,
+      {
+        method: "POST",
+        headers: giteaHeaders,
+      },
+    );
+    if (!syncRes.ok) {
+      const detail = (await syncRes.text().catch(() => "")).slice(0, 200);
+      console.warn(
+        `[WARN] Gitea push_mirrors-sync returned HTTP ${syncRes.status}${detail ? `: ${detail}` : ""}`,
+      );
+    }
+  } catch (err) {
+    console.warn(`[WARN] Gitea push_mirrors-sync request failed: ${String(err)}`);
+  }
 
   const attempts = options.pollAttempts ?? 12;
   const delayMs = options.pollDelayMs ?? 5000;
@@ -216,6 +230,26 @@ export async function ensureTagSyncedOnGitHub(options: {
     const pollRes = await fetchFn(tagUrl, { headers: githubHeaders(options.githubToken) });
     if (pollRes.ok) {
       return;
+    }
+  }
+
+  if (options.targetSha) {
+    const commitRes = await fetchFn(
+      `${ghApiBase}/repos/${options.githubRepo}/commits/${encodeURIComponent(options.targetSha)}`,
+      { headers: githubHeaders(options.githubToken) },
+    );
+    if (commitRes.ok) {
+      const createRefRes = await fetchFn(`${ghApiBase}/repos/${options.githubRepo}/git/refs`, {
+        method: "POST",
+        headers: githubHeaders(options.githubToken, "application/json"),
+        body: JSON.stringify({ ref: `refs/tags/${options.tag}`, sha: options.targetSha }),
+      });
+      if (createRefRes.ok || createRefRes.status === 422) {
+        const verifyRes = await fetchFn(tagUrl, { headers: githubHeaders(options.githubToken) });
+        if (verifyRes.ok) {
+          return;
+        }
+      }
     }
   }
 
@@ -256,6 +290,7 @@ export async function syncSingleReleaseToGitHub(
     githubRepo: params.githubRepo,
     githubToken: params.githubToken,
     tag: params.tag,
+    targetSha: params.targetSha,
     ghApiBase,
     fetchFn,
   });

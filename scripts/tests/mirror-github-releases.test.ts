@@ -28,6 +28,9 @@ describe("GitHub Release Mirror Engine", () => {
     const opts = parseArgs([
       "--tag",
       "v4.15.1",
+      "--target-sha",
+      "abc1234",
+      "--ensure-tag",
       "--github-repo",
       "octocat/cddm",
       "--limit",
@@ -36,6 +39,8 @@ describe("GitHub Release Mirror Engine", () => {
       "--force-assets",
     ]);
     expect(opts.tag).toBe("v4.15.1");
+    expect(opts.targetSha).toBe("abc1234");
+    expect(opts.ensureTag).toBe(true);
     expect(opts.githubRepo).toBe("octocat/cddm");
     expect(opts.limit).toBe(25);
     expect(opts.dryRun).toBe(true);
@@ -125,6 +130,45 @@ describe("GitHub Release Mirror Engine", () => {
       "POST https://git.example.com/api/v1/repos/gt-dev/cddm/push_mirrors-sync",
     );
     expect(tagChecks).toBe(2);
+  });
+
+  it("should fall back to GitHub git/refs API using targetSha when push_mirrors-sync lags", async () => {
+    const calls: string[] = [];
+    let tagExists = false;
+    await ensureTagSyncedOnGitHub({
+      giteaHost: "git.example.com",
+      giteaRepo: "gt-dev/cddm",
+      giteaToken: "gitea-tok", // gitleaks:allow — unit test fixture
+      githubRepo: "octocat/cddm",
+      githubToken: "gh-tok", // gitleaks:allow — unit test fixture
+      tag: "v4.16.2",
+      targetSha: "deadbeef1234",
+      ghApiBase: "https://api.github.example",
+      pollAttempts: 1,
+      pollDelayMs: 0,
+      fetchFn: (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method || "GET";
+        calls.push(`${method} ${url}`);
+        if (method === "POST" && url.endsWith("/push_mirrors-sync")) {
+          return new Response("forbidden", { status: 403 });
+        }
+        if (method === "GET" && url.includes("/commits/deadbeef1234")) {
+          return new Response("{}", { status: 200 });
+        }
+        if (method === "POST" && url.endsWith("/git/refs")) {
+          tagExists = true;
+          return new Response(JSON.stringify({ ref: "refs/tags/v4.16.2" }), { status: 201 });
+        }
+        if (method === "GET" && url.includes("/git/ref/tags/")) {
+          return new Response("{}", { status: tagExists ? 200 : 404 });
+        }
+        return new Response("unexpected", { status: 500 });
+      }) as typeof fetch,
+    });
+
+    expect(calls).toContain("POST https://api.github.example/repos/octocat/cddm/git/refs");
+    expect(tagExists).toBe(true);
   });
 
   it("should create a GitHub release and upload assets idempotently", async () => {
