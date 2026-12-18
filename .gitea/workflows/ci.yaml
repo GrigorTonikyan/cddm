@@ -226,7 +226,7 @@ jobs:
     needs: [rust-build]
     runs-on: ubuntu-latest
     container:
-      image: git.gt-web-dev.com/gt-dev/playwright-runner:v1.65.0
+      image: git.gt-web-dev.com/gt-dev/playwright-runner:v1.66.1
     steps:
       - name: Checkout Code
         uses: self:gt-dev/actions/checkout@v1
