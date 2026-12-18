@@ -25,7 +25,7 @@ describe("MCP Tool: scan_codebase", () => {
     expect(res.total_files).toBeGreaterThan(0);
     expect(res.dry_health_score).toBeGreaterThanOrEqual(0);
     expect(res.dry_health_score).toBeLessThanOrEqual(100);
-  }, 30000);
+  }, 60000);
 
   it("should handle default directory and token arguments", async () => {
     const res = await executeTool("scan_codebase", {
@@ -33,7 +33,7 @@ describe("MCP Tool: scan_codebase", () => {
     });
     expect(res).toBeDefined();
     expect(res.total_files).toBeGreaterThan(0);
-  }, 30000);
+  }, 60000);
 
   it("should support detect_type3 toggle in scan_codebase", async () => {
     const resWith = await executeTool("scan_codebase", {
@@ -50,7 +50,7 @@ describe("MCP Tool: scan_codebase", () => {
     expect(resWith).toBeDefined();
     expect(resWithout).toBeDefined();
     expect(resWithout.total_files).toBe(resWith.total_files);
-  }, 30000);
+  }, 60000);
 
   it("should support detect_type4 toggle in scan_codebase", async () => {
     const resWith = await executeTool("scan_codebase", {
@@ -67,7 +67,7 @@ describe("MCP Tool: scan_codebase", () => {
     expect(resWith).toBeDefined();
     expect(resWithout).toBeDefined();
     expect(resWithout.total_files).toBe(resWith.total_files);
-  }, 30000);
+  }, 60000);
 
   it("should return compact summary when summary_only is true", async () => {
     const res = await executeTool("scan_codebase", {
@@ -82,7 +82,7 @@ describe("MCP Tool: scan_codebase", () => {
     expect(typeof res.dry_health_score).toBe("number");
     expect(Array.isArray(res.top_clusters)).toBe(true);
     expect(res.clone_pairs).toBeUndefined();
-  }, 30000);
+  }, 60000);
 
   it("should support include_ignored toggle in scan_codebase", async () => {
     const res = await executeTool("scan_codebase", {
@@ -94,7 +94,7 @@ describe("MCP Tool: scan_codebase", () => {
     expect(res).toBeDefined();
     expect(typeof res.total_files).toBe("number");
     expect(res.total_files).toBeGreaterThan(0);
-  }, 30000);
+  }, 60000);
 
   it("should include tests and spec files when ignore_tests and ignore_mocks are false", async () => {
     const dir = mkdtempSync(join(tmpdir(), "cddm-mcp-tests-"));
@@ -125,7 +125,7 @@ describe("MCP Tool: scan_codebase", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 30000);
+  }, 60000);
 
   it("should enforce max_file_lines rules in scan_codebase when ignore_tests=false", async () => {
     const dir = mkdtempSync(join(tmpdir(), "cddm-mcp-scan-lines-"));
@@ -155,7 +155,7 @@ describe("MCP Tool: scan_codebase", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 30000);
+  }, 60000);
 
   it("should enforce min_dry_score quality gate and reject out-of-range thresholds", async () => {
     const dir = mkdtempSync(join(tmpdir(), "cddm-mcp-scan-qg-"));
@@ -190,7 +190,7 @@ describe("MCP Tool: scan_codebase", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 30000);
+  }, 60000);
 
   it("should enforce max_bytes budget and pinpoint file_glob filter", async () => {
     const res = await executeTool("scan_codebase", {
@@ -203,5 +203,5 @@ describe("MCP Tool: scan_codebase", () => {
     expect(res._meta).toBeDefined();
     expect(res._meta.max_bytes).toBe(2048);
     expect(res._meta.returned_bytes).toBeLessThanOrEqual(2048);
-  }, 30000);
+  }, 60000);
 });

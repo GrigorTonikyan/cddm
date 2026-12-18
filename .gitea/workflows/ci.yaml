@@ -116,7 +116,7 @@ jobs:
 
   workspace-governance-ci:
     name: Workspace Standards & Polyglot Quality Gate
-    runs-on: ubuntu-latest
+    runs-on: highperf
     steps:
       - name: Checkout Code
         uses: self:gt-dev/actions/checkout@v1
@@ -133,8 +133,22 @@ jobs:
           bun install --frozen-lockfile || bun install
           bun scripts/setup-deps.ts
 
-      - name: Validate Formatting, Lints & TypeScript (vp check)
-        run: bunx vp check
+      - name: Validate Formatting, Lints & TypeScript (vp check via musl)
+        run: |
+          # Workaround for upstream oxc-project/oxc#30164 (tracked in gt-dev/actions#74):
+          # oxfmt >= 0.80.0 / oxlint >= 1.95.0 linux-x64-gnu bindings emit BMI2 instructions
+          # that SIGILL (132) on pre-Haswell x86-64-v2 CPUs, whereas linux-x64-musl bindings
+          # (built with Zig 0.13.0) run natively at full speed on latest vite-plus@1.11.1.
+          git archive HEAD | docker run -i --rm git.gt-web-dev.com/gt-dev/bun-node-alpine:26-1.4 sh -c '
+            set -eu
+            mkdir -p /work/.git
+            tar -xf - -C /work
+            cd /work
+            bun install --frozen-lockfile --ignore-scripts || bun install --ignore-scripts
+            bun install --cwd webui --frozen-lockfile --ignore-scripts || bun install --cwd webui --ignore-scripts
+            bun install --cwd editors/vscode --frozen-lockfile --ignore-scripts || bun install --cwd editors/vscode --ignore-scripts
+            bunx vp check
+          '
 
       - name: Run Workspace Script Test Suites (bun test)
         run: bun test --timeout 60000 scripts/tests scripts/lib
