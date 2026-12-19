@@ -120,7 +120,7 @@ jobs:
     name: Workspace Standards & Polyglot Quality Gate
     runs-on: ubuntu-latest
     container:
-      image: git.gt-web-dev.com/gt-dev/bun-node-alpine-ci:latest
+      image: git.gt-web-dev.com/gt-dev/bun-node-alpine-ci:latest@sha256:e9c1311427f9967f5c05f757c1d3341cc53f3e057fabeb876230c99532776415
     steps:
       - name: Checkout Code
         uses: self:gt-dev/actions/checkout@v1
@@ -236,7 +236,7 @@ jobs:
     needs: [rust-build]
     runs-on: ubuntu-latest
     container:
-      image: git.gt-web-dev.com/gt-dev/playwright-runner:v1.66.1
+      image: git.gt-web-dev.com/gt-dev/playwright-runner:v1.66.1@sha256:a076e494f4bbdca00171f3390a3083b9f9b2376371fb98563ea46516d9d1f6ca
     steps:
       - name: Checkout Code
         uses: self:gt-dev/actions/checkout@v1
