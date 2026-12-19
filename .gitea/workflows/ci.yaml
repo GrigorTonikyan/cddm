@@ -36,20 +36,22 @@ jobs:
   rust-build:
     name: Build Release Binaries & Strict Dogfooding
     runs-on: ubuntu-latest-12-cores
+    timeout-minutes: 20
     steps:
       - name: Checkout Code
         uses: self:gt-dev/actions/checkout@v1
         with:
           fetch-depth: 1
 
-      - name: Install Rust Toolchain
-        uses: dtolnay/rust-toolchain@6a52aad76a94a5fbc50d567bb5be24419801c1fb # nightly
-
-      - name: Rust Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        continue-on-error: true
+      - name: Setup Enterprise Toolchains (Rust + sccache)
+        uses: self:gt-dev/actions/setup-toolchains@v1
         with:
-          shared-key: "ci-release-bin"
+          bun: "false"
+          rust: "true"
+          rust-toolchain: "nightly"
+          rust-components: "rustfmt,clippy"
+          sccache: "true"
+          sccache-cache-size: "25G"
 
       - name: Ensure Embedded WebUI Assets Placeholder
         run: |
@@ -83,22 +85,22 @@ jobs:
   rust-ci:
     name: Rust Quality Gate (fmt, clippy, tests)
     runs-on: ubuntu-latest-12-cores
+    timeout-minutes: 20
     steps:
       - name: Checkout Code
         uses: self:gt-dev/actions/checkout@v1
         with:
           fetch-depth: 1
 
-      - name: Install Rust Toolchain
-        uses: dtolnay/rust-toolchain@6a52aad76a94a5fbc50d567bb5be24419801c1fb # nightly
+      - name: Setup Enterprise Toolchains (Rust + sccache)
+        uses: self:gt-dev/actions/setup-toolchains@v1
         with:
-          components: clippy, rustfmt
-
-      - name: Rust Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        continue-on-error: true
-        with:
-          shared-key: "ci-rust-check"
+          bun: "false"
+          rust: "true"
+          rust-toolchain: "nightly"
+          rust-components: "rustfmt,clippy"
+          sccache: "true"
+          sccache-cache-size: "25G"
 
       - name: Verify Rust Formatting (cargo fmt --check)
         run: cargo fmt --check
@@ -116,7 +118,9 @@ jobs:
 
   workspace-governance-ci:
     name: Workspace Standards & Polyglot Quality Gate
-    runs-on: highperf
+    runs-on: ubuntu-latest
+    container:
+      image: git.gt-web-dev.com/gt-dev/bun-node-alpine-ci:latest
     steps:
       - name: Checkout Code
         uses: self:gt-dev/actions/checkout@v1
@@ -133,22 +137,8 @@ jobs:
           bun install --frozen-lockfile || bun install
           bun scripts/setup-deps.ts
 
-      - name: Validate Formatting, Lints & TypeScript (vp check via musl)
-        run: |
-          # Workaround for upstream oxc-project/oxc#30164 (tracked in gt-dev/actions#74):
-          # oxfmt >= 0.80.0 / oxlint >= 1.95.0 linux-x64-gnu bindings emit BMI2 instructions
-          # that SIGILL (132) on pre-Haswell x86-64-v2 CPUs, whereas linux-x64-musl bindings
-          # (built with Zig 0.13.0) run natively at full speed on latest vite-plus@1.11.1.
-          git archive HEAD | docker run -i --rm git.gt-web-dev.com/gt-dev/bun-node-alpine:26-1.4 sh -c '
-            set -eu
-            mkdir -p /work/.git
-            tar -xf - -C /work
-            cd /work
-            bun install --frozen-lockfile --ignore-scripts || bun install --ignore-scripts
-            bun install --cwd webui --frozen-lockfile --ignore-scripts || bun install --cwd webui --ignore-scripts
-            bun install --cwd editors/vscode --frozen-lockfile --ignore-scripts || bun install --cwd editors/vscode --ignore-scripts
-            bunx vp check
-          '
+      - name: Validate Formatting, Lints & TypeScript (vp check)
+        run: bunx vp check
 
       - name: Run Workspace Script Test Suites (bun test)
         run: bun test --timeout 60000 scripts/tests scripts/lib
@@ -174,6 +164,13 @@ jobs:
       - name: Validate PR Version Bump & Changelog Gate
         if: github.event_name == 'pull_request'
         run: bun scripts/version.ts --check-pr
+
+      - name: Verify Linked Issue Acceptance Criteria Checklists
+        if: github.event_name == 'pull_request'
+        uses: self:gt-dev/actions/verify-issue-checklists@v1
+        with:
+          token: ${{ secrets.RELEASE_BOT_TOKEN || secrets.GITEA_TOKEN || github.token }}
+          require-linked-issue: ${{ startsWith(github.head_ref, 'renovate/') && 'false' || 'true' }}
 
       - name: Validate Rich Release Notes & MCP Standard
         run: bun scripts/check-release-notes.ts
@@ -267,6 +264,8 @@ jobs:
           bun install --cwd webui --frozen-lockfile || bun install --cwd webui
 
       - name: Run Playwright E2E Browser Test Suite
+        env:
+          PLAYWRIGHT_HTML_REPORT: "true"
         run: bun run test:e2e
 
       - name: Upload Playwright Test Artifacts on Failure
@@ -275,8 +274,8 @@ jobs:
         with:
           name: playwright-test-artifacts
           path: |
-            test-results/
-            playwright-report/
+            tests/e2e/test-results/
+            tests/e2e/playwright-report/
 
   merge-gate:
     name: PR Quality & Merge Gate

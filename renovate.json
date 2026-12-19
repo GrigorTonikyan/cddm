@@ -8,6 +8,7 @@
     "group:vitePlus"
   ],
   "labels": ["dependencies", "security"],
+  "semanticCommitType": "chore",
   "rangeStrategy": "bump",
   "lockFileMaintenance": {
     "enabled": true,
@@ -35,6 +36,12 @@
       "matchManagers": ["bun", "npm"],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "typescript-webui-dependencies"
+    },
+    {
+      "description": "Skip external registry lookups for internal lockstep platform packages managed by scripts/version.ts",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["@cddm/linux-x64", "@cddm/win32-x64"],
+      "enabled": false
     }
   ]
 }

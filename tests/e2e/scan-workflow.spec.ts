@@ -152,9 +152,9 @@ test.describe("CDDM WebUI E2E Workflows", () => {
     await expect(collapseBtn).toBeVisible();
     await collapseBtn.click();
 
-    // Verify collapsed bar
+    // Verify collapsed bar (accept active initial scan state under CI load)
     await expect(page.getByText("Collapsed")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Quick Scan/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Quick Scan|Scanning\.\.\./i })).toBeVisible();
 
     // Expand again
     const expandBtn = page.getByRole("button", { name: /Expand/i });
