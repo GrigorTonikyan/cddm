@@ -169,7 +169,6 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: self:gt-dev/actions/verify-issue-checklists@v1
         with:
-          token: ${{ secrets.RELEASE_BOT_TOKEN || secrets.GITEA_TOKEN || github.token }}
           require-linked-issue: ${{ startsWith(github.head_ref, 'renovate/') && 'false' || 'true' }}
 
       - name: Validate Rich Release Notes & MCP Standard
