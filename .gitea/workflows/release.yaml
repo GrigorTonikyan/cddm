@@ -12,7 +12,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  CARGO_BUILD_JOBS: 4
   CARGO_INCREMENTAL: 0
   RUSTFLAGS: "-C debuginfo=0"
   NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
@@ -52,6 +51,7 @@ jobs:
     name: Build (${{ matrix.target }})
     needs: [build-webui]
     runs-on: ubuntu-latest-12-cores
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -117,16 +117,16 @@ jobs:
           ${SUDO} apt-get install -y --no-install-recommends ${MISSING}
           ${SUDO} apt-get clean
 
-      - name: Install Rust Toolchain
-        uses: dtolnay/rust-toolchain@6a52aad76a94a5fbc50d567bb5be24419801c1fb # nightly
+      - name: Setup Enterprise Toolchains (Rust + sccache)
+        uses: self:gt-dev/actions/setup-toolchains@v1
         with:
-          targets: ${{ matrix.target }}
-
-      - name: Rust Compilation Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        continue-on-error: true
-        with:
-          shared-key: "release-${{ matrix.target }}"
+          bun: "false"
+          rust: "true"
+          rust-toolchain: "nightly"
+          rust-components: ""
+          rust-targets: ${{ matrix.target }}
+          sccache: "true"
+          sccache-cache-size: "25G"
 
       - name: Ensure cargo-xwin for Windows MSVC Cross-Compilation
         if: matrix.target == 'x86_64-pc-windows-msvc'
@@ -279,25 +279,22 @@ jobs:
   publish-cargo:
     name: Publish Crates to Private Gitea Cargo Registry
     runs-on: ubuntu-latest-12-cores
+    timeout-minutes: 20
     steps:
       - name: Checkout Source Code
         uses: self:gt-dev/actions/checkout@v1
         with:
           fetch-depth: 1
 
-      - name: Setup Enterprise Toolchains
+      - name: Setup Enterprise Toolchains (Bun + Rust + sccache)
         uses: self:gt-dev/actions/setup-toolchains@v1
         with:
           bun: "true"
-
-      - name: Install Rust Toolchain
-        uses: dtolnay/rust-toolchain@6a52aad76a94a5fbc50d567bb5be24419801c1fb # nightly
-
-      - name: Rust Compilation Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        continue-on-error: true
-        with:
-          shared-key: "release-cargo"
+          rust: "true"
+          rust-toolchain: "nightly"
+          rust-components: ""
+          sccache: "true"
+          sccache-cache-size: "25G"
 
       - name: Publish Workspace Crates (cddm-core, cddm-lsp, cddm-mcp, cddm-cli)
         env:

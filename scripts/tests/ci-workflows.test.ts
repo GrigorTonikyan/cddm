@@ -15,6 +15,12 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(ciYaml).not.toMatch(/^on:\r?\n\s+push:/m);
     expect(ciYaml).toContain("self:gt-dev/actions/gitleaks-scan@v1");
     expect(ciYaml).toContain("self:gt-dev/actions/setup-toolchains@v1");
+    expect(ciYaml).toContain("self:gt-dev/actions/verify-issue-checklists@v1");
+    expect(ciYaml).toContain("bun-node-alpine-ci:latest");
+    expect(ciYaml).toContain('sccache: "true"');
+    expect(ciYaml).toContain("tests/e2e/test-results/");
+    expect(ciYaml).toContain("tests/e2e/playwright-report/");
+    expect(ciYaml).toContain('PLAYWRIGHT_HTML_REPORT: "true"');
     expect(ciYaml).toContain("playwright-runner:v");
     expect(ciYaml).toContain("rust-build:");
     expect(ciYaml).toContain("rust-ci:");
@@ -35,6 +41,12 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(renovateYaml).toContain("schedule:");
     expect(renovateYaml).toContain("bunx renovate");
     expect(renovateYaml).not.toContain("npx");
+    expect(renovateYaml).toContain("secrets.GH_MIRROR_TOKEN");
+
+    const renovateJson = readRepoFile("renovate.json");
+    expect(renovateJson).toContain('"semanticCommitType": "chore"');
+    expect(renovateJson).toContain('"@cddm/linux-x64"');
+    expect(renovateJson).toContain('"@cddm/win32-x64"');
   });
 
   it("hardens release.yaml without setup-buildx-action or hardcoded host fallbacks", () => {
@@ -57,6 +69,9 @@ describe("CI/CD & Container Governance Invariants", () => {
     );
     expect(releaseYaml).not.toContain("cache-mode: registry");
     expect(releaseYaml).toContain("cache-mode: inline");
+    expect(releaseYaml).not.toContain("CARGO_BUILD_JOBS: 4");
+    expect(releaseYaml).toContain('sccache: "true"');
+    expect(releaseYaml).toContain("timeout-minutes:");
     expect(releaseYaml).toContain("build-webui:");
     expect(releaseYaml).toContain("force-unsafe-io");
     expect(releaseYaml).toContain("~/.cache/cargo-xwin");

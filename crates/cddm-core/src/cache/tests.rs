@@ -127,6 +127,33 @@ fn test_disk_cache_auto_healing_corrupted_file() {
 }
 
 #[test]
+fn test_disk_cache_concurrent_open_reuses_handle_without_recreating() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let db_path = temp_dir.path().join("shared.redb");
+
+    let cache1 = DiskFingerprintCache::open_or_create(&db_path).unwrap();
+    let cache2 = DiskFingerprintCache::open_or_create(&db_path).unwrap();
+    assert!(cache1.is_enabled());
+    assert!(cache2.is_enabled());
+
+    let entry = CachedFileEntry {
+        schema_version: CACHE_SCHEMA_VERSION,
+        content_hash: "sharedhash".to_string(),
+        mtime_secs: 1700000001,
+        file_size: 512,
+        language: "Rust".to_string(),
+        token_count: 25,
+        token_spans: vec![],
+        fingerprints: vec![],
+    };
+
+    cache1
+        .batch_save_entries(&[("src/shared.rs".to_string(), entry.clone())])
+        .unwrap();
+    assert_eq!(cache2.get_entry("src/shared.rs"), Some(entry));
+}
+
+#[test]
 fn test_find_workspace_root_git() {
     let temp_dir = tempfile::tempdir().unwrap();
     let sub = temp_dir.path().join("a").join("b").join("c");

@@ -1,11 +1,30 @@
 use crate::fingerprint::Fingerprint;
 use crate::types::{LineSpan, ScanResult};
-use redb::{Database, ReadableDatabase, TableDefinition};
+use redb::{Database, DatabaseError, ReadableDatabase, TableDefinition};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
+
+static OPEN_DATABASES: OnceLock<Mutex<HashMap<PathBuf, Weak<Database>>>> = OnceLock::new();
+
+fn open_databases_registry() -> &'static Mutex<HashMap<PathBuf, Weak<Database>>> {
+    OPEN_DATABASES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn normalize_cache_key(db_path: &Path) -> PathBuf {
+    if let Some(file_name) = db_path.file_name() {
+        let parent = db_path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        if let Ok(canon_parent) = fs::canonicalize(parent) {
+            return canon_parent.join(file_name);
+        }
+    }
+    db_path.to_path_buf()
+}
 
 /// Current schema version for cache database compatibility.
 pub const CACHE_SCHEMA_VERSION: u32 = 1;
@@ -102,12 +121,36 @@ impl DiskFingerprintCache {
                 .map_err(|e| format!("Failed to create cache directory: {}", e))?;
         }
 
+        let key = normalize_cache_key(db_path);
+        let mut registry = open_databases_registry()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        registry.retain(|_, weak| weak.strong_count() > 0);
+        if let Some(existing) = registry.get(&key).and_then(Weak::upgrade) {
+            return Ok(Self {
+                db: Some(existing),
+                cache_path: db_path.to_path_buf(),
+            });
+        }
+
         let db = match Database::create(db_path) {
             Ok(database) => database,
+            Err(DatabaseError::DatabaseAlreadyOpen) => {
+                return Err(format!(
+                    "Cache database at '{}' is already open by another process",
+                    db_path.display()
+                ));
+            }
             Err(_) => {
                 // Attempt to open existing if create failed (e.g. file exists)
                 match Database::open(db_path) {
                     Ok(database) => database,
+                    Err(DatabaseError::DatabaseAlreadyOpen) => {
+                        return Err(format!(
+                            "Cache database at '{}' is already open by another process",
+                            db_path.display()
+                        ));
+                    }
                     Err(err) => {
                         // Auto-healing recovery: remove corrupted DB and recreate
                         tracing::warn!(
@@ -139,8 +182,11 @@ impl DiskFingerprintCache {
                 .map_err(|e| format!("Failed to commit table creation: {}", e))?;
         }
 
+        let db_arc = Arc::new(db);
+        registry.insert(key, Arc::downgrade(&db_arc));
+
         Ok(Self {
-            db: Some(Arc::new(db)),
+            db: Some(db_arc),
             cache_path: db_path.to_path_buf(),
         })
     }
