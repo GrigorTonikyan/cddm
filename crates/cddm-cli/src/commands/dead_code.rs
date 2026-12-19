@@ -43,7 +43,12 @@ pub async fn run_dead_code_command(args: DeadCodeArgs) -> Result<(), Box<dyn Err
 
     let is_json = args.format.eq_ignore_ascii_case("json");
     let is_ndjson = args.format.eq_ignore_ascii_case("ndjson");
-    let default_detail = if is_json || is_ndjson {
+    let is_console = !is_json
+        && !is_ndjson
+        && !args.format.eq_ignore_ascii_case("markdown")
+        && !args.format.eq_ignore_ascii_case("md")
+        && !args.format.eq_ignore_ascii_case("sarif");
+    let default_detail = if is_console || is_json || is_ndjson {
         cddm_core::DetailLevel::Compact
     } else {
         cddm_core::DetailLevel::Standard

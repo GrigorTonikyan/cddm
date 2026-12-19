@@ -9,6 +9,8 @@ describe("MCP Tool: cddm_detect_overlap", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(Array.isArray(res.matches)).toBe(true);
     expect(typeof res.total_files_scanned).toBe("number");
     expect(typeof res.scanned_functions).toBe("number");
@@ -19,6 +21,8 @@ describe("MCP Tool: cddm_detect_overlap", () => {
     const res = await executeTool("cddm_detect_overlap", {});
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(Array.isArray(res.matches)).toBe(true);
   });
 

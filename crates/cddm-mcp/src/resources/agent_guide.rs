@@ -9,10 +9,17 @@ pub fn agent_guide_response(id: Option<serde_json::Value>) -> JsonRpcResponse {
     let markdown = format!(
         "# CDDM Agent-First Tooling Guide\n\n\
          ## 1. Compact-by-Default & Byte Budgets\n\
-         High-volume analysis tools (`scan_codebase`, `cddm_diff_scan`, `cddm_check_policies`, \
+         All analysis, semantic, monorepo, hub, overlap, reachability, pruning, clone, and \
+         refactor-suggestion tools (`scan_codebase`, `cddm_diff_scan`, `cddm_check_policies`, \
          `cddm_detect_dead_code`, `cddm_semantic_neural_scan`, `cddm_correlate_coverage`, \
-         `cddm_detect_dead_clones`) default to `detail=\"compact\"` (top {DEFAULT_COMPACT_TOP_K} items) \
-         and enforce a `{DEFAULT_MAX_BYTES}`-byte (`max_bytes`) budget.\n\n\
+         `cddm_detect_dead_clones`, `cddm_get_semantic_graph`, `cddm_compare_semantic_graphs`, \
+         `cddm_scan_cross_language`, `cddm_scan_monorepo`, `cddm_diff_matrix`, `cddm_get_timeline`, \
+         `cddm_export_sarif`, `cddm_scan_hub`, `cddm_extract_hub_package`, `cddm_sync_hub`, \
+         `cddm_detect_overlap`, `cddm_trace_reachability`, `cddm_prune_dead_clones`, \
+         `cddm_get_clone_pair`, `cddm_suggest_refactor`, `cddm_suggest_cluster_refactor`, \
+         `cddm_generate_ai_prompt`) default to `detail=\"compact\"` (top {DEFAULT_COMPACT_TOP_K} items), \
+         emit compact JSON without pretty-print whitespace overhead, and enforce a \
+         `{DEFAULT_MAX_BYTES}`-byte (`max_bytes`) budget.\n\n\
          ## 2. Projection & Pinpoint Filter Parameters\n\
          - `detail`: `\"compact\"` (default), `\"standard\"` (top {DEFAULT_STANDARD_TOP_K}), or `\"full\"` (opt-in)\n\
          - `top_k`: override item count limit\n\

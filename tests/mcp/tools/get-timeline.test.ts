@@ -10,6 +10,8 @@ describe("MCP Tool: cddm_get_timeline", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(Array.isArray(res.snapshots)).toBe(true);
     expect(res.snapshots.length).toBeGreaterThan(0);
     expect(res.snapshots[0].commit_hash).toBeDefined();

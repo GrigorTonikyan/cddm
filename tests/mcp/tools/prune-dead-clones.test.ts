@@ -12,6 +12,8 @@ describe("MCP Tool: cddm_prune_dead_clones", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(typeof res.total_candidates).toBe("number");
     expect(typeof res.pruned_items).toBe("number");
     expect(typeof res.skipped_items).toBe("number");
@@ -28,6 +30,8 @@ describe("MCP Tool: cddm_prune_dead_clones", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(typeof res.total_candidates).toBe("number");
     expect(typeof res.pruned_items).toBe("number");
     expect(res.dry_run).toBe(true);

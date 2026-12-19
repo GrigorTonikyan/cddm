@@ -8,10 +8,12 @@ pub mod helpers;
 pub mod hub_tools;
 pub mod overlap_tools;
 pub mod policy_tools;
+pub mod refactor_exec_tools;
 pub mod refactor_tools;
 pub mod scan_tools;
 pub mod schema_helpers;
 pub mod schemas;
+pub mod schemas_extended;
 pub mod semantic_tools;
 
 use crate::protocol::{
@@ -56,13 +58,13 @@ pub async fn dispatch_tool_call(
         mcp_tools::GET_TIMELINE => scan_tools::handle_get_timeline(id, args),
         mcp_tools::CHECK_SUPPRESSION => policy_tools::handle_check_suppression(id, args),
         mcp_tools::APPLY_CLUSTER_REFACTOR => {
-            refactor_tools::handle_apply_cluster_refactor(id, args)
+            refactor_exec_tools::handle_apply_cluster_refactor(id, args)
         }
         mcp_tools::GENERATE_AI_PROMPT => refactor_tools::handle_generate_ai_prompt(id, args).await,
-        mcp_tools::AST_REFACTOR => refactor_tools::handle_ast_refactor(id, args),
-        mcp_tools::VERIFY_REFACTOR => refactor_tools::handle_verify_refactor(id, args),
+        mcp_tools::AST_REFACTOR => refactor_exec_tools::handle_ast_refactor(id, args),
+        mcp_tools::VERIFY_REFACTOR => refactor_exec_tools::handle_verify_refactor(id, args),
         mcp_tools::CHECK_POLICIES => policy_tools::handle_check_policies(id, args).await,
-        mcp_tools::HEAL_REFACTOR => refactor_tools::handle_heal_refactor(id, args).await,
+        mcp_tools::HEAL_REFACTOR => refactor_exec_tools::handle_heal_refactor(id, args).await,
         mcp_tools::EXPORT_CACHE_PACK => scan_tools::handle_export_cache_pack(id, args),
         mcp_tools::IMPORT_CACHE_PACK => scan_tools::handle_import_cache_pack(id, args),
         mcp_tools::SCAN_MONOREPO => scan_tools::handle_scan_monorepo(id, args).await,

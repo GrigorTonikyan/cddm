@@ -307,4 +307,6 @@ async fn run_app(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[cfg(test)]
+mod projection_tests;
+#[cfg(test)]
 mod tests;

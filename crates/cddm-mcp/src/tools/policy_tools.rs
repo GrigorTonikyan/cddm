@@ -74,7 +74,7 @@ pub fn handle_check_suppression(
             "is_ignored": path_ignored || line_ignored,
         });
 
-        make_text_response(id, serde_json::to_string_pretty(&res).unwrap_or_default())
+        make_text_response(id, serde_json::to_string(&res).unwrap_or_default())
     } else {
         make_error_response(
             id,

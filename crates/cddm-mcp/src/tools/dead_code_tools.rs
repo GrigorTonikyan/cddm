@@ -3,13 +3,12 @@
 use cddm_core::dead_code::{DeadCodeConfig, run_dead_code_detection};
 use cddm_core::{
     DeadCodeGate, DetailLevel, PolicyEngine, apply_dead_code_gate, project_dead_code_summary,
+    project_prune_result, project_reachability_summary,
 };
 use serde_json::Value;
 
 use super::helpers::{make_json_payload_response, parse_projection_options};
-use crate::protocol::{
-    JsonRpcResponse, make_error_response, make_text_response, mcp_tools, rpc_errors,
-};
+use crate::protocol::{JsonRpcResponse, make_error_response, mcp_tools, rpc_errors};
 
 /// Handle tool `cddm_detect_dead_code`: finds unreferenced functions, unreachable blocks, and dead clones.
 pub async fn handle_detect_dead_code(id: Option<Value>, args: Option<&Value>) -> JsonRpcResponse {
@@ -63,6 +62,10 @@ pub async fn handle_detect_dead_code(id: Option<Value>, args: Option<&Value>) ->
 
 /// Handle tool `cddm_prune_dead_clones`: safely prunes dead clone clusters with closed-loop reachability verification.
 pub async fn handle_prune_dead_clones(id: Option<Value>, args: Option<&Value>) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     let (directory, _) = crate::tools::helpers::parse_dir_and_tokens(args);
     let min_tokens = crate::tools::helpers::get_usize_param(args, "min_tokens", 30);
     let dry_run = crate::tools::helpers::get_bool_param(args, "dry_run", false);
@@ -92,16 +95,20 @@ pub async fn handle_prune_dead_clones(id: Option<Value>, args: Option<&Value>) -
     };
 
     match cddm_core::dead_code::prune_dead_clone_clusters(config).await {
-        Ok(result) => {
-            let json_str = serde_json::to_string_pretty(&result).unwrap_or_default();
-            make_text_response(id, json_str)
-        }
+        Ok(result) => match project_prune_result(&result, &proj_opts) {
+            Ok(projected) => make_json_payload_response(id, &projected),
+            Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+        },
         Err(err) => make_error_response(id, rpc_errors::INTERNAL_ERROR, err.to_string()),
     }
 }
 
 /// Handle tool `cddm_trace_reachability`: computes cross-package call-graph reachability for polyglot monorepos.
 pub async fn handle_trace_reachability(id: Option<Value>, args: Option<&Value>) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     let directory = args
         .and_then(|a| a.get("directory"))
         .and_then(|d| d.as_str())
@@ -121,8 +128,10 @@ pub async fn handle_trace_reachability(id: Option<Value>, args: Option<&Value>) 
     match run_dead_code_detection(config).await {
         Ok(summary) => {
             let reachability = summary.reachability_summary.unwrap_or_default();
-            let json_str = serde_json::to_string_pretty(&reachability).unwrap_or_default();
-            make_text_response(id, json_str)
+            match project_reachability_summary(&reachability, &proj_opts) {
+                Ok(projected) => make_json_payload_response(id, &projected),
+                Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+            }
         }
         Err(err) => make_error_response(id, rpc_errors::INTERNAL_ERROR, err.to_string()),
     }

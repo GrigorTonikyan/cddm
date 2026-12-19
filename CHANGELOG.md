@@ -5,6 +5,15 @@ All notable changes to **CDDM** (_Code De-Duplication Meister_) will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.16.4] - 2026-12-19
+
+### Tooling & Maintenance
+
+- **deps**: update debian:bookworm-slim docker digest to e67eeea (`bf98ecb`)
+- **deps**: update dtolnay/rust-toolchain digest (`bf7bae2`)
+- **deps**: update actions/setup-node digest to 49933ea (`866f352`)
+- **deps**: pin dependencies (`cb524a0`)
+
 ## [4.16.3] - 2026-12-19
 
 ## [4.16.2] - 2026-12-18

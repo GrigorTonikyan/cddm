@@ -1,10 +1,13 @@
 #![forbid(unsafe_code)]
 
 use super::helpers::{make_json_payload_response, parse_projection_options};
-use crate::protocol::{JsonRpcResponse, make_error_response, make_text_response, rpc_errors};
+use crate::protocol::{JsonRpcResponse, make_error_response, rpc_errors};
 use cddm_core::grammar::get_grammar_for_path;
 use cddm_core::semantic_graph::{build_pdg_from_cfg, extract_cfgs_from_source};
-use cddm_core::{DetailLevel, project_neural_scan_result};
+use cddm_core::{
+    DetailLevel, project_cross_language_pairs, project_neural_pair_comparison,
+    project_neural_scan_result, project_semantic_comparison, project_semantic_graph,
+};
 use serde_json::json;
 use std::fs;
 use std::path::Path;
@@ -67,22 +70,21 @@ pub fn handle_get_semantic_graph(
         );
     };
 
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
+
     let cfgs = extract_cfgs_from_source(&path_str, &code_str, &lang_str);
     let mut pdgs = Vec::with_capacity(cfgs.len());
     for cfg in &cfgs {
         pdgs.push(build_pdg_from_cfg(cfg.clone()));
     }
 
-    let payload = json!({
-        "file": path_str,
-        "language": lang_str,
-        "cfg_count": cfgs.len(),
-        "pdg_count": pdgs.len(),
-        "cfgs": cfgs,
-        "pdgs": pdgs,
-    });
-
-    make_json_payload_response(id, &payload)
+    match project_semantic_graph(&path_str, &lang_str, &cfgs, &pdgs, &proj_opts) {
+        Ok(projected) => make_json_payload_response(id, &projected),
+        Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    }
 }
 
 /// Handler for `cddm_compare_semantic_graphs` MCP tool.
@@ -148,6 +150,11 @@ pub fn handle_compare_semantic_graphs(
     );
     let is_semantic_clone = hybrid.hybrid_score >= 0.70;
 
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
+
     let payload = json!({
         "similarity": hybrid.hybrid_score,
         "graph_similarity": hybrid.graph_similarity,
@@ -165,7 +172,8 @@ pub fn handle_compare_semantic_graphs(
         "nodes_b_count": cfgs_b[0].nodes.len(),
     });
 
-    make_json_payload_response(id, &payload)
+    let projected = project_semantic_comparison(payload, &proj_opts);
+    make_json_payload_response(id, &projected)
 }
 
 /// Handler for `cddm_scan_cross_language` MCP tool.
@@ -236,16 +244,16 @@ pub fn handle_scan_cross_language(
         ..Default::default()
     };
 
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
+
     match cddm_core::semantic_graph::scan_cross_language_workspace(&config, threshold) {
-        Ok(pairs) => {
-            let payload = json!({
-                "directory": dir,
-                "threshold": threshold,
-                "total_pairs": pairs.len(),
-                "pairs": pairs,
-            });
-            make_json_payload_response(id, &payload)
-        }
+        Ok(pairs) => match project_cross_language_pairs(dir, threshold, &pairs, &proj_opts) {
+            Ok(projected) => make_json_payload_response(id, &projected),
+            Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+        },
         Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
     }
 }
@@ -289,6 +297,10 @@ pub fn handle_semantic_neural_scan(
         let sim =
             cddm_core::compare_code_embeddings(code_a, lang_a, code_b, lang_b, &neural_config);
 
+        let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+            Ok(v) => v,
+            Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+        };
         let payload = json!({
             "cosine_similarity": sim,
             "is_equivalent": sim >= threshold,
@@ -297,10 +309,8 @@ pub fn handle_semantic_neural_scan(
             "language_b": lang_b,
         });
 
-        return make_text_response(
-            id,
-            serde_json::to_string_pretty(&payload).unwrap_or_default(),
-        );
+        let projected = project_neural_pair_comparison(payload, &proj_opts);
+        return make_json_payload_response(id, &projected);
     }
 
     // Case 2: Workspace directory scan

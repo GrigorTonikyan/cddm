@@ -13,6 +13,8 @@ describe("MCP Tool: cddm_suggest_refactor", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(res.strategy).toBeDefined();
     expect(typeof res.strategy).toBe("string");
     expect(typeof res.lines_saved).toBe("number");

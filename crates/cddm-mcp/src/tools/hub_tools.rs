@@ -1,8 +1,10 @@
 #![forbid(unsafe_code)]
 
-use crate::protocol::{JsonRpcResponse, make_error_response, make_text_response, rpc_errors};
+use super::helpers::{make_json_payload_response, parse_projection_options};
+use crate::protocol::{JsonRpcResponse, make_error_response, rpc_errors};
 use cddm_core::{
-    HubExtractRequest, build_adhoc_hub_config, generate_hub_extraction, load_hub_config,
+    DetailLevel, HubExtractRequest, build_adhoc_hub_config, generate_hub_extraction,
+    load_hub_config, project_hub_extract_result, project_hub_scan_summary, project_hub_sync_result,
     run_hub_scan,
 };
 use std::path::Path;
@@ -45,11 +47,16 @@ pub async fn handle_scan_hub(
         build_adhoc_hub_config("mcp-hub", &[Path::new(".")], min_tokens)
     };
 
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
+
     match run_hub_scan(&config).await {
-        Ok(summary) => {
-            let json_str = serde_json::to_string_pretty(&summary).unwrap_or_default();
-            make_text_response(id, json_str)
-        }
+        Ok(summary) => match project_hub_scan_summary(&summary, &proj_opts) {
+            Ok(projected) => make_json_payload_response(id, &projected),
+            Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+        },
         Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
     }
 }
@@ -130,10 +137,15 @@ pub async fn handle_extract_hub_package(
         dry_run,
     };
 
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
+
     match generate_hub_extraction(&summary, &request) {
         Ok(result) => {
-            let json_str = serde_json::to_string_pretty(&result).unwrap_or_default();
-            make_text_response(id, json_str)
+            let projected = project_hub_extract_result(&result, &proj_opts);
+            make_json_payload_response(id, &projected)
         }
         Err(e) => make_error_response(id, rpc_errors::INVALID_PARAMS, e),
     }
@@ -179,10 +191,15 @@ pub async fn handle_sync_hub(
         dry_run,
     };
 
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
+
     match cddm_core::sync_hub_peering(&request).await {
         Ok(res) => {
-            let json_str = serde_json::to_string_pretty(&res).unwrap_or_default();
-            make_text_response(id, json_str)
+            let projected = project_hub_sync_result(&res, &proj_opts);
+            make_json_payload_response(id, &projected)
         }
         Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
     }

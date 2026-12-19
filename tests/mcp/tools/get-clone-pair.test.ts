@@ -13,6 +13,8 @@ describe("MCP Tool: cddm_get_clone_pair", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(res.fragment_a).toBeDefined();
     expect(res.fragment_b).toBeDefined();
     expect(res.fragment_a.file).toContain("extract");

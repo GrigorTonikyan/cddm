@@ -154,8 +154,9 @@ fn test_project_scan_result_pinpoint_filters_and_max_bytes() {
         max_bytes: Some(1500),
     };
     let tight = project_scan_result(&scan, &tight_opts).expect("tight projection");
-    let len = serde_json::to_string_pretty(&tight).unwrap().len();
+    let len = serde_json::to_string(&tight).unwrap().len();
     assert!(len <= 1500, "expected <= 1500 bytes, got {len}");
+    assert_eq!(tight["_meta"]["returned_bytes"], len);
     assert_eq!(tight["_meta"]["total_clusters"], 15);
     assert_eq!(tight["_meta"]["truncated"], true);
 }

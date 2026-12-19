@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 use crate::formatters::{
-    emit_report_output, format_compact_console_report, format_console_report,
+    emit_report_output, format_compact_console_report_with_top_k, format_console_report,
     format_markdown_report, format_sarif_report, format_structured_json_output,
 };
 use crate::types::OutputFormat;
@@ -87,7 +87,10 @@ pub async fn run_scan_command(
 
     let result = run_scan(config, tx, cancel_flag).await?;
 
-    let default_detail = if matches!(format, OutputFormat::Json | OutputFormat::Ndjson) {
+    let default_detail = if matches!(
+        format,
+        OutputFormat::Console | OutputFormat::Json | OutputFormat::Ndjson
+    ) {
         cddm_core::DetailLevel::Compact
     } else {
         cddm_core::DetailLevel::Standard
@@ -99,7 +102,7 @@ pub async fn run_scan_command(
     let rendered = match format {
         OutputFormat::Console => {
             if proj_opts.detail == cddm_core::DetailLevel::Compact {
-                format_compact_console_report(&result)
+                format_compact_console_report_with_top_k(&result, proj_opts.effective_top_k())
             } else {
                 format_console_report(&result)
             }

@@ -158,7 +158,7 @@ pub async fn handle_extract_shared_module(
     };
 
     match result {
-        Ok(res) => make_text_response(id, serde_json::to_string_pretty(&res).unwrap_or_default()),
+        Ok(res) => make_text_response(id, serde_json::to_string(&res).unwrap_or_default()),
         Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
     }
 }

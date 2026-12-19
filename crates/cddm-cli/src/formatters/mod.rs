@@ -21,7 +21,7 @@ pub use refactor::{
     print_refactor_recommendation,
 };
 pub use scan::{
-    format_compact_console_report, format_console_report, format_markdown_report,
+    format_compact_console_report_with_top_k, format_console_report, format_markdown_report,
     format_sarif_report, print_console_report, print_sarif_report,
 };
 
@@ -30,13 +30,9 @@ pub use trend::{print_trend_console_report, print_trend_markdown_report};
 
 pub fn format_structured_json_output<T: serde::Serialize>(
     payload: &T,
-    is_ndjson: bool,
+    _is_ndjson: bool,
 ) -> Result<String, Box<dyn std::error::Error>> {
-    let serialized = if is_ndjson {
-        serde_json::to_string(payload)?
-    } else {
-        serde_json::to_string_pretty(payload)?
-    };
+    let serialized = serde_json::to_string(payload)?;
     Ok(format!("{serialized}\n"))
 }
 

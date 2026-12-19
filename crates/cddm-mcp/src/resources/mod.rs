@@ -198,7 +198,7 @@ fn make_resource_json_response<T: serde::Serialize>(
                 {
                     "uri": uri,
                     "mimeType": mcp_resources::MIME_APPLICATION_JSON,
-                    "text": serde_json::to_string_pretty(payload).unwrap_or_default()
+                    "text": serde_json::to_string(payload).unwrap_or_default()
                 }
             ]
         })),

@@ -201,7 +201,7 @@ pub fn print_sarif_report(result: &ScanResult) -> Result<(), Box<dyn std::error:
     Ok(())
 }
 
-pub fn format_compact_console_report(result: &ScanResult) -> String {
+pub fn format_compact_console_report_with_top_k(result: &ScanResult, top_k: usize) -> String {
     let mut out =
         String::from("\n=== CDDM — Code De-Duplication Meister Report (Summary Mode) ===\n");
     for (k, v) in scan_metrics_summary(result) {
@@ -210,7 +210,7 @@ pub fn format_compact_console_report(result: &ScanResult) -> String {
     out.push('\n');
 
     if !result.clone_clusters.is_empty() {
-        out.push_str("--- Top Clone Clusters (Showing Top 5) ---\n");
+        let _ = writeln!(out, "--- Top Clone Clusters (Showing Top {top_k}) ---");
         let mut cluster_table = Table::new();
         cluster_table.set_header(vec![
             Cell::new("Cluster"),
@@ -220,7 +220,7 @@ pub fn format_compact_console_report(result: &ScanResult) -> String {
             Cell::new("Locations"),
         ]);
 
-        for cluster in result.clone_clusters.iter().take(5) {
+        for cluster in result.clone_clusters.iter().take(top_k) {
             cluster_table.add_row(vec![
                 Cell::new(format!("#{}", cluster.id)),
                 Cell::new(format!("{:?}", cluster.clone_type)),
@@ -230,11 +230,37 @@ pub fn format_compact_console_report(result: &ScanResult) -> String {
             ]);
         }
         let _ = writeln!(out, "{cluster_table}");
-        if result.clone_clusters.len() > 5 {
+        if result.clone_clusters.len() > top_k {
             let _ = writeln!(
                 out,
-                "... and {} more clone clusters omitted in summary mode.",
-                result.clone_clusters.len() - 5
+                "... and {} more clone clusters omitted in summary mode. Use --detail full to inspect all.",
+                result.clone_clusters.len() - top_k
+            );
+        }
+        out.push('\n');
+    }
+
+    if !result.policy_violations.is_empty() {
+        let _ = writeln!(
+            out,
+            "--- Top Policy Violations ({} total, showing up to {top_k}) ---",
+            result.policy_violations.len()
+        );
+        for (idx, v) in result.policy_violations.iter().take(top_k).enumerate() {
+            let _ = writeln!(
+                out,
+                "  #{}: [{:?}] {} ({})",
+                idx + 1,
+                v.severity,
+                v.rule_name,
+                v.file_a
+            );
+        }
+        if result.policy_violations.len() > top_k {
+            let _ = writeln!(
+                out,
+                "... and {} more violations omitted. Use --detail full to inspect all.",
+                result.policy_violations.len() - top_k
             );
         }
         out.push('\n');

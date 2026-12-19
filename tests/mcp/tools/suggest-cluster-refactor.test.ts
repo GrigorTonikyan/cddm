@@ -11,6 +11,8 @@ describe("MCP Tool: cddm_suggest_cluster_refactor", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(res.cluster_id).toBe("cluster-custom");
     expect(res.suggested_function_name).toBeDefined();
     expect(Array.isArray(res.sites)).toBe(true);

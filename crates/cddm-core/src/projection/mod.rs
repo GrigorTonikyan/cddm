@@ -1,14 +1,24 @@
 #![forbid(unsafe_code)]
 
 pub mod analysis_projectors;
+#[cfg(test)]
+mod extended_tests;
+pub mod hub_projectors;
 pub mod projectors;
+pub mod refactor_projectors;
+pub mod semantic_projectors;
 pub mod shaper;
 #[cfg(test)]
 mod tests;
+pub mod workspace_projectors;
 
 pub use analysis_projectors::*;
+pub use hub_projectors::*;
 pub use projectors::*;
+pub use refactor_projectors::*;
+pub use semantic_projectors::*;
 pub use shaper::*;
+pub use workspace_projectors::*;
 
 use crate::policy::compiled::{add_glob_pattern_lines, path_matches_glob};
 use crate::types::PolicySeverity;

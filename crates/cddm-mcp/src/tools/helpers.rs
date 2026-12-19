@@ -9,34 +9,39 @@ use std::sync::{Arc, atomic::AtomicBool};
 use tokio::sync::mpsc;
 
 pub fn clone_pair_input_schema() -> serde_json::Value {
+    let mut props = match json!({
+        mcp_tools::PARAM_FILE_A: {
+            "type": "string",
+            "description": "File path of fragment A"
+        },
+        mcp_tools::PARAM_START_LINE_A: {
+            "type": "number",
+            "description": "1-based start line of fragment A"
+        },
+        mcp_tools::PARAM_END_LINE_A: {
+            "type": "number",
+            "description": "1-based end line of fragment A"
+        },
+        mcp_tools::PARAM_FILE_B: {
+            "type": "string",
+            "description": "File path of fragment B"
+        },
+        mcp_tools::PARAM_START_LINE_B: {
+            "type": "number",
+            "description": "1-based start line of fragment B"
+        },
+        mcp_tools::PARAM_END_LINE_B: {
+            "type": "number",
+            "description": "1-based end line of fragment B"
+        }
+    }) {
+        serde_json::Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
+    super::schema_helpers::add_agent_projection_props(&mut props, "compact", false, false);
     json!({
         "type": "object",
-        "properties": {
-            mcp_tools::PARAM_FILE_A: {
-                "type": "string",
-                "description": "File path of fragment A"
-            },
-            mcp_tools::PARAM_START_LINE_A: {
-                "type": "number",
-                "description": "1-based start line of fragment A"
-            },
-            mcp_tools::PARAM_END_LINE_A: {
-                "type": "number",
-                "description": "1-based end line of fragment A"
-            },
-            mcp_tools::PARAM_FILE_B: {
-                "type": "string",
-                "description": "File path of fragment B"
-            },
-            mcp_tools::PARAM_START_LINE_B: {
-                "type": "number",
-                "description": "1-based start line of fragment B"
-            },
-            mcp_tools::PARAM_END_LINE_B: {
-                "type": "number",
-                "description": "1-based end line of fragment B"
-            }
-        },
+        "properties": props,
         "required": [
             mcp_tools::PARAM_FILE_A,
             mcp_tools::PARAM_START_LINE_A,
@@ -181,7 +186,7 @@ pub fn make_json_payload_response<T: serde::Serialize>(
     id: Option<serde_json::Value>,
     payload: &T,
 ) -> crate::protocol::JsonRpcResponse {
-    let text = serde_json::to_string_pretty(payload).unwrap_or_default();
+    let text = serde_json::to_string(payload).unwrap_or_default();
     crate::protocol::make_text_response(id, text)
 }
 
