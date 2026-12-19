@@ -202,7 +202,7 @@ pub fn dir_and_tokens_schema() -> serde_json::Value {
         serde_json::Value::Object(map) => map,
         _ => serde_json::Map::new(),
     };
-    add_agent_projection_props(&mut props, "standard", true, false);
+    add_agent_projection_props(&mut props, "compact", true, true);
     obj_schema(serde_json::Value::Object(props), &[])
 }
 
@@ -276,7 +276,7 @@ pub fn dead_code_schema() -> serde_json::Value {
 }
 
 pub fn dead_clone_prune_schema() -> serde_json::Value {
-    obj_schema(
+    obj_schema_with_projection(
         json!({
             "directory": { "type": "string", "description": "Target workspace directory path (default: .)" },
             "min_tokens": { "type": "number", "description": "Minimum token threshold (default: 30)" },
@@ -286,5 +286,8 @@ pub fn dead_clone_prune_schema() -> serde_json::Value {
             "item_ids": { "type": "array", "items": { "type": "number" }, "description": "Optional list of specific dead code item IDs to prune" }
         }),
         &[],
+        "compact",
+        true,
+        false,
     )
 }

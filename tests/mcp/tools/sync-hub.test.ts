@@ -30,6 +30,8 @@ describe("MCP Tool: cddm_sync_hub", () => {
     const res = await executeTool("cddm_sync_hub", {});
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(res.status).toBe("synced_ok");
     expect(typeof res.peers_synced).toBe("number");
     expect(Array.isArray(res.sync_manifest)).toBe(true);

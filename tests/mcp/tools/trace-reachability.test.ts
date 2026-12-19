@@ -9,6 +9,8 @@ describe("MCP Tool: cddm_trace_reachability", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(typeof res.total_packages).toBe("number");
     expect(Array.isArray(res.packages)).toBe(true);
     expect(typeof res.live_cross_package_symbols).toBe("number");
@@ -25,6 +27,8 @@ describe("MCP Tool: cddm_trace_reachability", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(typeof res.total_packages).toBe("number");
     expect(Array.isArray(res.packages)).toBe(true);
     expect(Array.isArray(res.symbol_traces)).toBe(true);

@@ -1,7 +1,7 @@
 # CDDM — Exhaustive Feature Matrix & Test Verification Record
 
 > Every feature variant maps to a real test with actual file paths and empirically verified results.
-> Last verified: 2026-08-27 | Rust: 446 #[test] units | WebUI: 341 tests across 79 suites | Scripts & MCP: 281 tests across 69 suites | CI Workflows: PASS
+> Last verified: 2026-08-27 | Rust: 456 #[test] units | WebUI: 341 tests across 79 suites | Scripts & MCP: 281 tests across 69 suites | CI Workflows: PASS
 
 ---
 

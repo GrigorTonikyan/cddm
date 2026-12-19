@@ -1,40 +1,36 @@
 #![forbid(unsafe_code)]
 
 use super::helpers::{
-    get_bool_arg, get_str_arg, parse_clone_pair_args, parse_occurrences_locations,
-    resolve_occurrences_from_args, run_scan_from_mcp_args,
+    get_bool_arg, get_str_arg, make_json_payload_response, parse_clone_pair_args,
+    parse_occurrences_locations, parse_projection_options, resolve_occurrences_from_args,
+    run_scan_from_mcp_args,
 };
 use crate::protocol::{
-    JsonRpcResponse, make_app_widget_response, make_error_response, make_text_response, mcp_tools,
-    rpc_errors,
+    JsonRpcResponse, make_app_widget_response, make_error_response, mcp_tools, rpc_errors,
 };
 use cddm_core::{
-    AiRefactorPromptRequest, CloneType, DEFAULT_EXTRACTED_FUNCTION_NAME, DEFAULT_HEAL_ITERATIONS,
+    AiRefactorPromptRequest, CloneType, DEFAULT_EXTRACTED_FUNCTION_NAME,
     DEFAULT_HEAL_LINES_SAVED_MULTIPLIER, DEFAULT_HEAL_SIMILARITY, DEFAULT_HEAL_TOKEN_COUNT,
-    DEFAULT_PROVIDER_TIMEOUT_SECS, DEFAULT_TARGET_MODULE, DEFAULT_TEMPERATURE,
-    analyze_clone_refactoring, analyze_cluster_refactoring, apply_cluster_refactor_branch,
-    generate_ai_refactor_prompt, generate_ast_cluster_refactor, verify_refactor_test_suite,
+    DEFAULT_TARGET_MODULE, DetailLevel, analyze_clone_refactoring, analyze_cluster_refactoring,
+    generate_ai_refactor_prompt, project_ai_prompt, project_cluster_refactor_suggestion,
+    project_refactor_suggestion,
 };
-use std::path::Path;
 
-fn respond_suggestion<T: serde::Serialize>(
+fn respond_suggestion(
     id: Option<serde_json::Value>,
-    suggestion: &T,
+    projected: serde_json::Value,
     widget: Option<crate::apps::types::AppWidget>,
 ) -> JsonRpcResponse {
     if let Some(w) = widget {
         let widget_val = serde_json::to_value(&w).unwrap_or_default();
-        let mut val = serde_json::to_value(suggestion).unwrap_or_default();
+        let mut val = projected;
         if let Some(obj) = val.as_object_mut() {
             obj.insert("_widget".to_string(), widget_val.clone());
         }
-        let json_text = serde_json::to_string_pretty(&val).unwrap_or_default();
+        let json_text = serde_json::to_string(&val).unwrap_or_default();
         make_app_widget_response(id, json_text, &widget_val)
     } else {
-        make_text_response(
-            id,
-            serde_json::to_string_pretty(suggestion).unwrap_or_default(),
-        )
+        make_json_payload_response(id, &projected)
     }
 }
 
@@ -42,6 +38,10 @@ pub fn handle_suggest_refactor(
     id: Option<serde_json::Value>,
     args: Option<&serde_json::Value>,
 ) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     if let Some((fa, sa, ea, fb, sb, eb)) = parse_clone_pair_args(args) {
         match analyze_clone_refactoring(fa, (sa, ea), fb, (sb, eb)) {
             Ok(suggestion) => {
@@ -60,7 +60,8 @@ pub fn handle_suggest_refactor(
                 } else {
                     None
                 };
-                respond_suggestion(id, &suggestion, widget)
+                let projected = project_refactor_suggestion(&suggestion, &proj_opts);
+                respond_suggestion(id, projected, widget)
             }
             Err(e) => make_error_response(id, rpc_errors::INVALID_PARAMS, e),
         }
@@ -77,6 +78,10 @@ pub async fn handle_suggest_cluster_refactor(
     id: Option<serde_json::Value>,
     args: Option<&serde_json::Value>,
 ) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     let cluster_id_opt = args
         .and_then(|a| a.get(mcp_tools::PARAM_CLUSTER_ID))
         .and_then(|cid| cid.as_u64())
@@ -114,7 +119,10 @@ pub async fn handle_suggest_cluster_refactor(
                 } else {
                     None
                 };
-                respond_suggestion(id, &suggestion, widget)
+                match project_cluster_refactor_suggestion(&suggestion, &proj_opts) {
+                    Ok(projected) => respond_suggestion(id, projected, widget),
+                    Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+                }
             }
             Err(e) => make_error_response(id, rpc_errors::INVALID_PARAMS, e),
         }
@@ -146,7 +154,12 @@ pub async fn handle_suggest_cluster_refactor(
                                 } else {
                                     None
                                 };
-                            respond_suggestion(id, &suggestion, widget)
+                            match project_cluster_refactor_suggestion(&suggestion, &proj_opts) {
+                                Ok(projected) => respond_suggestion(id, projected, widget),
+                                Err(msg) => {
+                                    make_error_response(id, rpc_errors::INVALID_PARAMS, msg)
+                                }
+                            }
                         }
                         Err(e) => make_error_response(id, rpc_errors::INVALID_PARAMS, e),
                     }
@@ -169,56 +182,14 @@ pub async fn handle_suggest_cluster_refactor(
     }
 }
 
-pub fn handle_apply_cluster_refactor(
-    id: Option<serde_json::Value>,
-    args: Option<&serde_json::Value>,
-) -> JsonRpcResponse {
-    if let Some(patch) = get_str_arg(args, mcp_tools::PARAM_PATCH) {
-        let dry_run = get_bool_arg(args, "dry_run", false);
-        let (branch_name, create_branch) =
-            match args.and_then(|a| a.get(mcp_tools::PARAM_CREATE_BRANCH)) {
-                Some(serde_json::Value::String(s)) => (Some(s.as_str()), true),
-                Some(serde_json::Value::Bool(b)) => {
-                    (get_str_arg(args, mcp_tools::PARAM_BRANCH_NAME), *b)
-                }
-                _ => (get_str_arg(args, mcp_tools::PARAM_BRANCH_NAME), false),
-            };
-
-        if dry_run {
-            match cddm_core::apply_patch_to_workspace(patch, true) {
-                Ok(patch_res) => {
-                    let res = cddm_core::types::ApplyRefactorBranchResult {
-                        success: patch_res.success,
-                        branch_created: None,
-                        modified_files: patch_res.modified_files,
-                        hunks_applied: patch_res.hunks_applied,
-                        message: format!("[DRY RUN] {}", patch_res.message),
-                    };
-                    make_text_response(id, serde_json::to_string_pretty(&res).unwrap_or_default())
-                }
-                Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
-            }
-        } else {
-            match apply_cluster_refactor_branch(Path::new("."), patch, branch_name, create_branch) {
-                Ok(res) => {
-                    make_text_response(id, serde_json::to_string_pretty(&res).unwrap_or_default())
-                }
-                Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
-            }
-        }
-    } else {
-        make_error_response(
-            id,
-            rpc_errors::INVALID_PARAMS,
-            "Missing required 'patch' parameter",
-        )
-    }
-}
-
 pub async fn handle_generate_ai_prompt(
     id: Option<serde_json::Value>,
     args: Option<&serde_json::Value>,
 ) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     if let Some(args_val) = args {
         let fn_name = args_val
             .get("function_name")
@@ -233,10 +204,7 @@ pub async fn handle_generate_ai_prompt(
             .get("invariant_body")
             .and_then(|v| v.as_str())
             .unwrap_or("");
-        let mut custom_inst = args_val
-            .get("custom_instructions")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
+        let mut custom_inst = get_str_arg(args, "custom_instructions").map(|s| s.to_string());
         if let Some(model_target) = args_val
             .get("model_target")
             .or_else(|| args_val.get("model"))
@@ -259,6 +227,7 @@ pub async fn handle_generate_ai_prompt(
             .unwrap_or_default();
 
         let parsed_occs = resolve_occurrences_from_args(args).await;
+        let occurrence_count = parsed_occs.len();
         let occurrences = cddm_core::occurrences_to_ai_context(&parsed_occs);
 
         let prompt_req = AiRefactorPromptRequest {
@@ -276,213 +245,19 @@ pub async fn handle_generate_ai_prompt(
         };
 
         let prompt_text = generate_ai_refactor_prompt(&prompt_req);
-        make_text_response(id, prompt_text)
+        let projected = project_ai_prompt(
+            &prompt_text,
+            fn_name,
+            target_mod,
+            occurrence_count,
+            &proj_opts,
+        );
+        make_json_payload_response(id, &projected)
     } else {
         make_error_response(
             id,
             rpc_errors::INVALID_PARAMS,
             "Missing arguments for cddm_generate_ai_prompt",
-        )
-    }
-}
-
-pub fn handle_ast_refactor(
-    id: Option<serde_json::Value>,
-    args: Option<&serde_json::Value>,
-) -> JsonRpcResponse {
-    if let Some(args_val) = args {
-        let fn_name = args_val
-            .get("custom_function_name")
-            .and_then(|v| v.as_str());
-        let target_mod = args_val.get("target_module_path").and_then(|v| v.as_str());
-        let custom_params: Option<Vec<String>> = args_val
-            .get("custom_parameter_names")
-            .and_then(|v| v.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|x| x.as_str().map(|s| s.to_string()))
-                    .collect()
-            });
-
-        let occurrences = parse_occurrences_locations(args_val);
-        if occurrences.is_empty() {
-            return make_error_response(
-                id,
-                rpc_errors::INVALID_PARAMS,
-                "No occurrences provided for AST refactoring",
-            );
-        }
-
-        match generate_ast_cluster_refactor(
-            &occurrences,
-            fn_name,
-            target_mod,
-            custom_params.as_deref(),
-        ) {
-            Ok(ast_res) => {
-                let json_str = serde_json::to_string_pretty(&ast_res).unwrap_or_default();
-                let include_widget = args_val
-                    .get(mcp_tools::PARAM_INCLUDE_WIDGET)
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(false);
-                if include_widget {
-                    let first_occ = occurrences.first();
-                    let file = first_occ.map(|o| o.file.as_str()).unwrap_or("site.rs");
-                    let lines = first_occ
-                        .map(|o| (o.start_line, o.end_line))
-                        .unwrap_or((1, 1));
-                    let widget = crate::apps::generate_diff_split_view_widget(
-                        "AST Cluster Refactoring Diff",
-                        file,
-                        lines,
-                        &ast_res.target_module_path,
-                        (1, ast_res.helper_function_code.lines().count()),
-                        &ast_res.helper_function_code,
-                        &ast_res.helper_function_code,
-                        Some(&ast_res.unified_patch),
-                    );
-                    let widget_val = serde_json::to_value(&widget).unwrap_or_default();
-                    make_app_widget_response(id, json_str, &widget_val)
-                } else {
-                    make_text_response(id, json_str)
-                }
-            }
-            Err(err) => make_error_response(id, rpc_errors::INTERNAL_ERROR, err),
-        }
-    } else {
-        make_error_response(
-            id,
-            rpc_errors::INVALID_PARAMS,
-            "Missing arguments for cddm_ast_refactor",
-        )
-    }
-}
-
-pub fn handle_verify_refactor(
-    id: Option<serde_json::Value>,
-    args: Option<&serde_json::Value>,
-) -> JsonRpcResponse {
-    let dir_str = args
-        .and_then(|a| a.get("directory"))
-        .and_then(|v| v.as_str())
-        .unwrap_or(".");
-    let test_cmd = args
-        .and_then(|a| a.get("test_command"))
-        .and_then(|v| v.as_str());
-    let branch = args
-        .and_then(|a| a.get("branch_name"))
-        .and_then(|v| v.as_str());
-    let timeout = args
-        .and_then(|a| a.get("timeout_seconds"))
-        .and_then(|v| v.as_u64());
-
-    if let Some(patch) = args.and_then(|a| a.get("patch")).and_then(|v| v.as_str())
-        && let Err(e) = cddm_core::apply_patch_to_workspace_dir(Path::new(dir_str), patch, true)
-    {
-        return make_error_response(
-            id,
-            rpc_errors::INVALID_PARAMS,
-            format!("Patch verification failed: {e}"),
-        );
-    }
-
-    match verify_refactor_test_suite(Path::new(dir_str), test_cmd, branch, timeout) {
-        Ok(v_res) => {
-            let json_str = serde_json::to_string_pretty(&v_res).unwrap_or_default();
-            make_text_response(id, json_str)
-        }
-        Err(err) => make_error_response(id, rpc_errors::INTERNAL_ERROR, err),
-    }
-}
-
-pub async fn handle_heal_refactor(
-    id: Option<serde_json::Value>,
-    args: Option<&serde_json::Value>,
-) -> JsonRpcResponse {
-    if let Some(args_val) = args {
-        let dir_str = args_val
-            .get("directory")
-            .and_then(|v| v.as_str())
-            .unwrap_or(".");
-        let cluster_id = args_val
-            .get("cluster_id")
-            .and_then(|v| v.as_u64())
-            .map(|c| c as usize);
-        let pair_id = args_val
-            .get("pair_id")
-            .and_then(|v| v.as_u64())
-            .map(|p| p as usize);
-        let provider_str = args_val
-            .get("provider")
-            .and_then(|v| v.as_str())
-            .unwrap_or("mock");
-        let get_str = |k: &str| {
-            args_val
-                .get(k)
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string())
-        };
-        let model = get_str("model");
-        let api_key = get_str("api_key");
-        let endpoint = get_str("endpoint");
-        let max_iters = args_val
-            .get("max_iterations")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(DEFAULT_HEAL_ITERATIONS as u64) as usize;
-        let verify = args_val
-            .get("verify")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(true);
-        let test_cmd = get_str("test_command");
-        let branch = get_str("branch_name");
-        let fn_name = get_str("function_name");
-        let target_mod = get_str("target_module");
-
-        let occurrences = resolve_occurrences_from_args(args).await;
-
-        let provider_kind = match provider_str.to_lowercase().as_str() {
-            "gemini" => cddm_core::AiProviderKind::Gemini,
-            "claude" | "anthropic" => cddm_core::AiProviderKind::Claude,
-            "openai" => cddm_core::AiProviderKind::OpenAi,
-            "ollama" => cddm_core::AiProviderKind::Ollama,
-            "custom" => cddm_core::AiProviderKind::Custom,
-            _ => cddm_core::AiProviderKind::Mock,
-        };
-
-        let req = cddm_core::HealRefactorRequest {
-            cluster_id,
-            pair_id,
-            occurrences,
-            function_name: fn_name,
-            target_module: target_mod,
-            custom_instructions: None,
-            provider_config: cddm_core::AiProviderConfig {
-                provider: provider_kind,
-                model,
-                api_key,
-                endpoint,
-                temperature: Some(DEFAULT_TEMPERATURE),
-                timeout_secs: Some(DEFAULT_PROVIDER_TIMEOUT_SECS),
-            },
-            max_iterations: max_iters,
-            apply_branch: branch,
-            verify,
-            test_cmd,
-            workspace_root: Some(Path::new(dir_str).to_path_buf()),
-        };
-
-        match cddm_core::heal_cluster_refactor(Path::new(dir_str), &req).await {
-            Ok(heal_res) => {
-                let json_str = serde_json::to_string_pretty(&heal_res).unwrap_or_default();
-                make_text_response(id, json_str)
-            }
-            Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
-        }
-    } else {
-        make_error_response(
-            id,
-            rpc_errors::INVALID_PARAMS,
-            "Missing arguments for cddm_heal_refactor",
         )
     }
 }

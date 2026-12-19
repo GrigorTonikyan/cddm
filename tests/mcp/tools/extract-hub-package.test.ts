@@ -12,6 +12,8 @@ describe("MCP Tool: cddm_extract_hub_package", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(res.package_name).toBe("@org/shared-utils");
     expect(res.package_type).toBe("npm");
     expect(Array.isArray(res.generated_files)).toBe(true);

@@ -22,6 +22,8 @@ describe("MCP Tool: cddm_scan_hub", () => {
     const res = await executeTool("cddm_scan_hub", {});
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(typeof res.organization_dry_score).toBe("number");
   });
 

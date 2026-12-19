@@ -1,12 +1,15 @@
 #![forbid(unsafe_code)]
 
-use super::helpers::{parse_clone_pair_args, parse_projection_options, run_scan_from_mcp_args};
+use super::helpers::{
+    make_json_payload_response, parse_clone_pair_args, parse_projection_options,
+    run_scan_from_mcp_args,
+};
 use crate::protocol::{
     JsonRpcResponse, make_app_widget_response, make_error_response, make_text_response, mcp_tools,
     rpc_errors,
 };
 use cddm_core::refactor::read_file_lines_range;
-use cddm_core::{DetailLevel, project_clone_cluster};
+use cddm_core::{DetailLevel, project_clone_cluster, project_clone_pair};
 use serde_json::json;
 use std::path::Path;
 
@@ -14,32 +17,18 @@ pub fn handle_get_clone_pair(
     id: Option<serde_json::Value>,
     args: Option<&serde_json::Value>,
 ) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     if let Some((fa, sa, ea, fb, sb, eb)) = parse_clone_pair_args(args) {
         let lines_a = read_file_lines_range(Path::new(fa), sa, ea);
         let lines_b = read_file_lines_range(Path::new(fb), sb, eb);
 
         match (lines_a, lines_b) {
             (Ok(la), Ok(lb)) => {
-                let payload = json!({
-                    "fragment_a": {
-                        "file": fa,
-                        "start_line": sa,
-                        "end_line": ea,
-                        "line_count": la.len(),
-                        "lines": la
-                    },
-                    "fragment_b": {
-                        "file": fb,
-                        "start_line": sb,
-                        "end_line": eb,
-                        "line_count": lb.len(),
-                        "lines": lb
-                    }
-                });
-                make_text_response(
-                    id,
-                    serde_json::to_string_pretty(&payload).unwrap_or_default(),
-                )
+                let projected = project_clone_pair(fa, sa, ea, &la, fb, sb, eb, &lb, &proj_opts);
+                make_json_payload_response(id, &projected)
             }
             (Err(e), _) | (_, Err(e)) => make_error_response(id, rpc_errors::INVALID_PARAMS, e),
         }
@@ -96,7 +85,7 @@ pub async fn handle_get_clone_cluster(
                             }
                         };
 
-                    let json_text = serde_json::to_string_pretty(&payload).unwrap_or_default();
+                    let json_text = serde_json::to_string(&payload).unwrap_or_default();
                     let include_widget = args
                         .and_then(|a| a.get(mcp_tools::PARAM_INCLUDE_WIDGET))
                         .and_then(|v| v.as_bool())

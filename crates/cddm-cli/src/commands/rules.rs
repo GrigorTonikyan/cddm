@@ -99,7 +99,10 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
             .await?;
             result.policy_violations.extend(dead_violations.clone());
 
-            let default_detail = if matches!(format, OutputFormat::Json | OutputFormat::Ndjson) {
+            let default_detail = if matches!(
+                format,
+                OutputFormat::Console | OutputFormat::Json | OutputFormat::Ndjson
+            ) {
                 cddm_core::DetailLevel::Compact
             } else {
                 cddm_core::DetailLevel::Standard
@@ -142,6 +145,12 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
                                     idx + 1,
                                     v.severity,
                                     v.rule_name,
+                                );
+                            }
+                            if result.policy_violations.len() > top_k {
+                                println!(
+                                    "... and {} more violations omitted. Use --detail full to inspect all.",
+                                    result.policy_violations.len() - top_k
                                 );
                             }
                         }

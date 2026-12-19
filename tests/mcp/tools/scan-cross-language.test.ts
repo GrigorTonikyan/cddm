@@ -10,6 +10,8 @@ describe("MCP Tool: cddm_scan_cross_language", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(Array.isArray(res.pairs)).toBe(true);
     expect(typeof res.total_pairs).toBe("number");
   });

@@ -9,6 +9,9 @@ describe("MCP Tool: cddm_scan_monorepo", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res.summary_mode).toBe(true);
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(Array.isArray(res.workspaces)).toBe(true);
     expect(typeof res.total_workspaces).toBe("number");
     expect(typeof res.total_clones).toBe("number");

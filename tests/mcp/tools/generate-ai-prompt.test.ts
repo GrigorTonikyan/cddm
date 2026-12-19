@@ -14,6 +14,8 @@ describe("MCP Tool: cddm_generate_ai_prompt", () => {
     });
 
     expect(typeof res === "string" || typeof res?.prompt === "string").toBe(true);
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     const text = typeof res === "string" ? res : res.prompt;
     expect(text.length).toBeGreaterThan(100);
     expect(text).toContain("compute_total");

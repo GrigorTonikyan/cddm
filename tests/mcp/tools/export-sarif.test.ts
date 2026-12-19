@@ -9,6 +9,8 @@ describe("MCP Tool: cddm_export_sarif", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(res.version).toBe("2.1.0");
     expect(res.$schema).toContain("sarif");
     expect(Array.isArray(res.runs)).toBe(true);

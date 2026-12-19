@@ -11,6 +11,8 @@ describe("MCP Tool: cddm_compare_semantic_graphs", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(typeof res.similarity).toBe("number");
     expect(res.similarity).toBeGreaterThan(0.7);
     expect(res.is_semantic_clone).toBe(true);

@@ -9,6 +9,8 @@ describe("MCP Tool: cddm_get_semantic_graph", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(res.cfg_count).toBeGreaterThanOrEqual(1);
     expect(res.pdg_count).toBeGreaterThanOrEqual(1);
     expect(Array.isArray(res.cfgs)).toBe(true);
@@ -24,6 +26,8 @@ describe("MCP Tool: cddm_get_semantic_graph", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(res.cfg_count).toBeGreaterThanOrEqual(1);
     expect(res.pdg_count).toBeGreaterThanOrEqual(1);
   });

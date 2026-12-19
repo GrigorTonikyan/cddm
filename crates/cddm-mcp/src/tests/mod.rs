@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod projection_tests;
 mod tool_tests;
 
 use super::*;

@@ -4,13 +4,12 @@ use super::helpers::{
     build_scan_config_from_mcp_args, make_json_payload_response, parse_projection_options,
     run_scan_from_mcp_args,
 };
-use crate::protocol::{
-    JsonRpcResponse, make_error_response, make_text_response, mcp_tools, rpc_errors,
-};
+use crate::protocol::{JsonRpcResponse, make_error_response, mcp_tools, rpc_errors};
 use cddm_core::{
     DetailLevel, PolicySeverity, QualityGateThresholds, ScanConfig, evaluate_quality_gates,
-    generate_sarif_json, project_diff_result, project_sarif_report, project_scan_result,
-    run_diff_scan, validate_percentage,
+    generate_sarif_json, project_branch_matrix, project_diff_result, project_monorepo_summary,
+    project_sarif_report, project_scan_result, project_timeline_trend, run_diff_scan,
+    validate_percentage,
 };
 use std::path::Path;
 use std::sync::{Arc, atomic::AtomicBool};
@@ -120,7 +119,7 @@ pub async fn handle_export_sarif(
     id: Option<serde_json::Value>,
     args: Option<&serde_json::Value>,
 ) -> JsonRpcResponse {
-    let proj_opts = match parse_projection_options(args, DetailLevel::Standard) {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
         Ok(v) => v,
         Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
     };
@@ -140,6 +139,10 @@ pub fn handle_get_timeline(
     id: Option<serde_json::Value>,
     args: Option<&serde_json::Value>,
 ) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     let (dir, min_tokens) = crate::tools::helpers::parse_dir_and_tokens(args);
     let max_samples = args
         .and_then(|a| a.get(mcp_tools::PARAM_MAX_SAMPLES))
@@ -148,9 +151,10 @@ pub fn handle_get_timeline(
 
     let cancel_flag = Arc::new(AtomicBool::new(false));
     match cddm_core::collect_git_timeline(Path::new(dir), max_samples, min_tokens, cancel_flag) {
-        Ok(trend) => {
-            make_text_response(id, serde_json::to_string_pretty(&trend).unwrap_or_default())
-        }
+        Ok(trend) => match project_timeline_trend(&trend, &proj_opts) {
+            Ok(projected) => make_json_payload_response(id, &projected),
+            Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+        },
         Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
     }
 }
@@ -208,6 +212,10 @@ pub async fn handle_scan_monorepo(
     id: Option<serde_json::Value>,
     args: Option<&serde_json::Value>,
 ) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     let (dir_str, min_tokens) = crate::tools::helpers::parse_dir_and_tokens(args);
     let include_ignored = args
         .and_then(|a| a.get("include_ignored"))
@@ -224,15 +232,10 @@ pub async fn handle_scan_monorepo(
     };
 
     match cddm_core::run_monorepo_scan(Path::new(dir_str), &config).await {
-        Ok(summary) => {
-            if crate::tools::helpers::is_summary_requested(args) {
-                let compact = cddm_core::CompactMonorepoSummary::from_summary(&summary, 5);
-                make_json_payload_response(id, &compact)
-            } else {
-                let json_str = serde_json::to_string_pretty(&summary).unwrap_or_default();
-                make_text_response(id, json_str)
-            }
-        }
+        Ok(summary) => match project_monorepo_summary(&summary, &proj_opts) {
+            Ok(projected) => make_json_payload_response(id, &projected),
+            Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+        },
         Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
     }
 }
@@ -241,6 +244,10 @@ pub async fn handle_diff_matrix(
     id: Option<serde_json::Value>,
     args: Option<&serde_json::Value>,
 ) -> JsonRpcResponse {
+    let proj_opts = match parse_projection_options(args, DetailLevel::Compact) {
+        Ok(v) => v,
+        Err(msg) => return make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+    };
     let branches = args
         .and_then(|a| a.get("branches"))
         .and_then(|b| b.as_array())
@@ -264,7 +271,10 @@ pub async fn handle_diff_matrix(
     let (dir_str, min_tokens) = crate::tools::helpers::parse_dir_and_tokens(args);
 
     match cddm_core::calculate_branch_matrix(Path::new(dir_str), &branches, Some(min_tokens)) {
-        Ok(matrix_res) => make_json_payload_response(id, &matrix_res),
+        Ok(matrix_res) => match project_branch_matrix(&matrix_res, &proj_opts) {
+            Ok(projected) => make_json_payload_response(id, &projected),
+            Err(msg) => make_error_response(id, rpc_errors::INVALID_PARAMS, msg),
+        },
         Err(e) => make_error_response(id, rpc_errors::INTERNAL_ERROR, e),
     }
 }

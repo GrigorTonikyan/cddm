@@ -306,7 +306,33 @@ pub fn project_sarif_report(
         *results_arr = slice_with_meta(filtered_items, top_k, &mut meta, filtered);
     }
 
-    Ok(apply_fields_and_budget(out, None, &[], meta, opts))
+    let mut shaped = apply_fields_and_budget(out, None, &[], meta.clone(), opts);
+    let budget = opts.effective_max_bytes();
+    if budget > 0 {
+        let mut updated_meta: ProjectionMeta = shaped
+            .get("_meta")
+            .and_then(|m| serde_json::from_value(m.clone()).ok())
+            .unwrap_or(meta);
+        let trimmed_results = super::shaper::trim_nested_array_to_budget(
+            &mut shaped,
+            "/runs/0/results",
+            budget,
+            &mut updated_meta,
+            true,
+        );
+        let trimmed_rules = super::shaper::trim_nested_array_to_budget(
+            &mut shaped,
+            "/runs/0/tool/driver/rules",
+            budget,
+            &mut updated_meta,
+            false,
+        );
+        if trimmed_results || trimmed_rules {
+            let len = serde_json::to_string(&shaped).map(|s| s.len()).unwrap_or(0);
+            super::shaper::sync_returned_bytes(&mut shaped, &mut updated_meta, len);
+        }
+    }
+    Ok(shaped)
 }
 
 /// Projects a single clone cluster's occurrences and code snippets under `ProjectionOptions`.

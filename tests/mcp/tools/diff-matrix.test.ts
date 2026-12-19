@@ -10,6 +10,8 @@ describe("MCP Tool: cddm_diff_matrix", () => {
     });
 
     expect(res).toBeDefined();
+    expect(res._meta?.detail).toBe("compact");
+    expect(res._meta?.max_bytes).toBe(16384);
     expect(Array.isArray(res.branches)).toBe(true);
     expect(res.branches.length).toBe(2);
     expect(Array.isArray(res.matrix)).toBe(true);
