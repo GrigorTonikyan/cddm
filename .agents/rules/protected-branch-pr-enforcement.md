@@ -21,7 +21,7 @@ For every task, fix, refactor, or feature:
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ 0. Pre-Task CI Health Audit (`vcs_list_runs` on main/tags/scheduled jobs)   │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 1. Discover / Create Issue via forge-client MCP (`gitea_list/create_issue`) │
+│ 1. Discover / Create Issue via `vcs-mcp` (`vcs_list_issues`/`vcs_create_issue`) │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 2. Create Issue-Derived Branch: `git checkout -b <type>/issue-<id>-<desc>`   │
 ├─────────────────────────────────────────────────────────────────────────────┤
@@ -29,13 +29,13 @@ For every task, fix, refactor, or feature:
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 4. Bump Workspace SemVer & Sync Manifests (`bun scripts/version.ts`)       │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 5. Push Issue Branch to Gitea `origin` (auto-mirrored to `github`)           │
+│ 5. Audit Issue Checklists (`vcs_get_issue` -> `vcs_update_issue`) & Push     │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 6. Open Pull Request via forge-client MCP (`gitea_create_pr`)                       │
+│ 6. Open Pull Request via `vcs-mcp` (`vcs_create_pr`)                         │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 7. Verify CI Quality Gate via forge-client MCP (`gitea_wait_for_ci_gate`)           │
+│ 7. Verify CI Quality Gate via `vcs-mcp` (`vcs_watch`, bounded `<= 150s`)     │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 8. Merge via forge-client MCP (`gitea_merge_pr`) -> Auto-Tag `vX.Y.Z` Release CI   │
+│ 8. Merge via `vcs-mcp` (`vcs_merge_pr`) -> Auto-Tag `vX.Y.Z` Release CI      │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 9. Verify Post-Merge Release Pipeline & Mirror Settled Green (Zero Failures)│
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -54,7 +54,7 @@ All working branches MUST strictly adhere to the canonical naming format derived
 ## 4. API-Driven PR Merge Protocol
 
 1. **Never Merge via Local Fast-Forward Push**: Agents must not merge locally and push `main` directly to remotes.
-2. **Never Bypass CI Gates**: All commits and PRs must satisfy CI quality gates verified through `gitea_wait_for_ci_gate` or `gitea_get_commit_statuses`.
-3. **API Merge Endpoint**: All merges MUST be executed via forge-client MCP (`gitea_merge_pr`) or `forge-client pr merge <id> --delete-branch`.
+2. **Never Bypass CI Gates**: All commits and PRs must satisfy CI quality gates verified through `vcs_watch` (bounded `<= 150s` MCP / `<= 300s` CLI) or `vcs_list_jobs`.
+3. **API Merge Endpoint**: All merges MUST be executed via `vcs-mcp` (`vcs_merge_pr` with `delete_branch: true`) or `forge-client pr merge <id> --delete-branch`.
 4. **Traceability & Automated Tag Release**: This ensures Gitea automatically marks the PR as merged, attaches all CI workflow logs to the PR, auto-closes the linked issue, and triggers `auto-tag-release` in `.gitea/workflows/auto-tag-release.yaml` to cut the release tag `vX.Y.Z` and publish distribution assets.
 5. **Post-Merge Release Verification & Pre-Task Audit**: Never mark a release-bumping task complete solely upon PR merge—verify that post-merge `auto-tag-release` and `release.yaml` complete cleanly (`conclusion: "success"` across all jobs and GitHub release mirror synced). Before starting any subsequent task, audit `vcs_list_runs` (`limit: 10`) and remediate or track any prior failed runs first.
