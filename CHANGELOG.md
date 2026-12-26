@@ -5,6 +5,17 @@ All notable changes to **CDDM** (_Code De-Duplication Meister_) will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.16.5] - 2026-12-26
+
+### Performance Improvements
+
+- **release**: enable ThinLTO/strip, stabilize xwin cache, unblock runners (`f972fad`)
+
+### Tooling & Maintenance
+
+- **deps**: update github/codeql-action digest to 107d1be (`e8f5169`)
+- **deps**: update debian:bookworm-slim docker digest to 8fc2319 (`025d9f5`)
+
 ## [4.16.4] - 2026-12-19
 
 ### Tooling & Maintenance
