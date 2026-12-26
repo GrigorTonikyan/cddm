@@ -195,21 +195,15 @@ fn walk_classify(
     }
 }
 
-/// Classifies a 1-based line range within full file source as executable code,
-/// a function/method signature, or type-hint boilerplate.
-pub fn classify_span_signature(
-    source: &str,
-    ext: &str,
+/// Classifies a 1-based line range using a pre-parsed Tree-sitter AST.
+pub fn classify_span_signature_in_tree(
+    tree: &tree_sitter::Tree,
     start_line: usize,
     end_line: usize,
 ) -> SignatureSpanKind {
     if start_line == 0 || end_line < start_line {
         return SignatureSpanKind::ExecutableCode;
     }
-
-    let Some(tree) = parse_ast_tree(source, ext) else {
-        return SignatureSpanKind::ExecutableCode;
-    };
 
     let mut counts = SpanTokenCounts::default();
     walk_classify(
@@ -239,6 +233,25 @@ pub fn classify_span_signature(
         let _ = counts.trivial_stub;
         SignatureSpanKind::ExecutableCode
     }
+}
+
+/// Classifies a 1-based line range within full file source as executable code,
+/// a function/method signature, or type-hint boilerplate.
+pub fn classify_span_signature(
+    source: &str,
+    ext: &str,
+    start_line: usize,
+    end_line: usize,
+) -> SignatureSpanKind {
+    if start_line == 0 || end_line < start_line {
+        return SignatureSpanKind::ExecutableCode;
+    }
+
+    let Some(tree) = parse_ast_tree(source, ext) else {
+        return SignatureSpanKind::ExecutableCode;
+    };
+
+    classify_span_signature_in_tree(&tree, start_line, end_line)
 }
 
 /// Returns `true` when `patterns` is non-empty and every non-empty trimmed line in

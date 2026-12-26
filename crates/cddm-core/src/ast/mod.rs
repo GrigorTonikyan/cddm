@@ -17,6 +17,7 @@ pub use rewriter::{
 };
 pub use signature_filter::{
     MIN_EXECUTABLE_BODY_TOKENS, SIGNATURE_DOMINANCE_RATIO, SignatureSpanKind,
-    classify_span_signature, matches_custom_signature_patterns, should_filter_signature_pair,
+    classify_span_signature, classify_span_signature_in_tree, matches_custom_signature_patterns,
+    should_filter_signature_pair,
 };
 pub use type_infer::{format_call_site, format_function_signature, infer_parameter_type};
