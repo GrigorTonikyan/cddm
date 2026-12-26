@@ -24,6 +24,7 @@ jobs:
   build-webui:
     name: Build Shared WebUI Bundle
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout Source Code
         uses: self:gt-dev/actions/checkout@v1
@@ -51,7 +52,7 @@ jobs:
     name: Build (${{ matrix.target }})
     needs: [build-webui]
     runs-on: ubuntu-latest-12-cores
-    timeout-minutes: 30
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -85,8 +86,9 @@ jobs:
             ~/.cargo/bin/cargo-xwin
             ~/.cache/cargo-xwin
             /var/cache/apt/archives
-          key: ${{ runner.os }}-xwin-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: ${{ runner.os }}-xwin-v2-${{ hashFiles('rust-toolchain.toml') }}
           restore-keys: |
+            ${{ runner.os }}-xwin-v2-
             ${{ runner.os }}-xwin-v1-
 
       - name: Install Windows Cross-Compilation Dependencies
@@ -166,6 +168,9 @@ jobs:
               -p cddm-mcp --bin cddm-mcp \
               -p cddm-lsp --bin cddm-lsp
           fi
+          if command -v sccache >/dev/null 2>&1; then
+            sccache --show-stats || true
+          fi
 
       - name: Package Target Archive
         shell: bash
@@ -199,6 +204,7 @@ jobs:
   package-vscode:
     name: Package VS Code VSIX
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout Source Code
         uses: self:gt-dev/actions/checkout@v1
@@ -228,6 +234,7 @@ jobs:
   publish-container:
     name: Publish Container to Private VCS Registry
     runs-on: ubuntu-latest-12-cores
+    timeout-minutes: 25
     steps:
       - name: Checkout Source Code
         uses: self:gt-dev/actions/checkout@v1
@@ -278,8 +285,8 @@ jobs:
 
   publish-cargo:
     name: Publish Crates to Private Gitea Cargo Registry
-    runs-on: ubuntu-latest-12-cores
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout Source Code
         uses: self:gt-dev/actions/checkout@v1
@@ -310,6 +317,7 @@ jobs:
     name: Publish NPM Packages to Private Gitea Registry
     needs: [build-binaries]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout Source Code
         uses: self:gt-dev/actions/checkout@v1
@@ -347,6 +355,7 @@ jobs:
     name: Publish Gitea Release & Ecosystem Packages
     needs: [build-binaries, package-vscode, publish-container, publish-cargo, publish-npm]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout Source Code
         uses: self:gt-dev/actions/checkout@v1

@@ -107,3 +107,5 @@ debug = 0
 
 [profile.release]
 debug = 0
+lto = "thin"
+strip = "symbols"
