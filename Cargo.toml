@@ -26,7 +26,7 @@ clap_complete = "^4"
 comfy-table = "^8"
 criterion = { version = "^0.5", default-features = false, features = ["html_reports"] }
 crossterm = "^0.29"
-gix = "^0.87"
+gix = "^0.90"
 ignore = "^0.4"
 memmap2 = "^0.9"
 metrics = "^0.24"
