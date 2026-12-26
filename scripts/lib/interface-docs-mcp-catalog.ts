@@ -38,37 +38,38 @@ export const MCP_TOOLS_CATALOG: McpToolDef[] = [
     name: "cddm_get_clone_pair",
     category: "Inspection",
     summary: "Retrieves localized source snippet lines, token counts, and Git blame",
-    keyParams: "pair_id, file_a, file_b",
+    keyParams: "file_a, file_b, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_suggest_refactor",
     category: "Refactoring",
     summary: "Performs invariant analysis and synthesizes unified .patch diffs",
-    keyParams: "pair_id, directory",
+    keyParams: "file_a, file_b, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_get_clone_cluster",
     category: "Clustering",
     summary: "Retrieves all occurrences and statistics for an N-way equivalence cluster",
-    keyParams: "cluster_id, directory",
+    keyParams: "cluster_id, directory, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_suggest_cluster_refactor",
     category: "Refactoring",
     summary: "Performs multi-site consensus refactoring across an N-way cluster",
-    keyParams: "cluster_id, directory",
+    keyParams: "cluster_id, directory, occurrences, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_export_sarif",
     category: "CI/CD",
     summary: "Generates OASIS SARIF v2.1.0 report on demand for code scanning",
-    keyParams: "directory, min_tokens",
+    keyParams:
+      "directory, min_tokens, detail, top_k, fields, max_bytes, file_glob, rule_id, min_severity, cluster_id",
   },
   {
     name: "cddm_get_timeline",
     category: "Git History",
     summary: "Samples Git history and evaluates time-series DRY Health trajectory",
-    keyParams: "directory, max_samples, min_tokens",
+    keyParams: "directory, max_samples, min_tokens, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_check_suppression",
@@ -86,7 +87,8 @@ export const MCP_TOOLS_CATALOG: McpToolDef[] = [
     name: "cddm_generate_ai_prompt",
     category: "AI Workflows",
     summary: "Synthesizes structured Markdown prompts for LLM refactoring agents",
-    keyParams: "pair_id, cluster_id, directory",
+    keyParams:
+      "pair_id, cluster_id, occurrences, function_name, target_module, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_ast_refactor",
@@ -130,25 +132,27 @@ export const MCP_TOOLS_CATALOG: McpToolDef[] = [
     name: "cddm_scan_monorepo",
     category: "Monorepos",
     summary: "Scans multi-package workspaces and identifies cross-package clones",
-    keyParams: "directory, min_tokens",
+    keyParams:
+      "directory, min_tokens, detail, top_k, fields, max_bytes, file_glob, rule_id, min_severity, cluster_id",
   },
   {
     name: "cddm_get_semantic_graph",
     category: "Semantic AST",
     summary: "Extracts Control Flow Graphs (CFG) and Program Dependence Graphs (PDG)",
-    keyParams: "file_path, language",
+    keyParams: "file_path, code, language, detail, top_k, fields, max_bytes, file_glob, rule_id",
   },
   {
     name: "cddm_compare_semantic_graphs",
     category: "Semantic AST",
     summary: "Computes Weisfeiler-Lehman graph kernel isomorphism scores",
-    keyParams: "graph_a, graph_b",
+    keyParams:
+      "code_a, code_b, language_a, language_b, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_scan_cross_language",
     category: "Polyglot",
     summary: "Detects cross-language semantic clone pairs across language barriers",
-    keyParams: "directory, threshold, min_tokens",
+    keyParams: "directory, threshold, min_tokens, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_extract_shared_module",
@@ -160,25 +164,28 @@ export const MCP_TOOLS_CATALOG: McpToolDef[] = [
     name: "cddm_detect_overlap",
     category: "Overlap",
     summary: "Detects reimplemented standard and third-party library algorithms",
-    keyParams: "directory, threshold",
+    keyParams: "directory, threshold, detail, top_k, fields, max_bytes, file_glob, rule_id",
   },
   {
     name: "cddm_scan_hub",
     category: "Federation",
     summary: "Scans multi-repository Organization Federation Hub for cross-repo clones",
-    keyParams: "config_path, targets, min_tokens",
+    keyParams:
+      "config_path, repositories, min_tokens, detail, top_k, fields, max_bytes, file_glob, cluster_id",
   },
   {
     name: "cddm_extract_hub_package",
     category: "Federation",
     summary: "Extracts cross-repository duplicate clusters into federated packages",
-    keyParams: "cluster_id, pkg_name, pkg_type, target_dir",
+    keyParams:
+      "cluster_id, package_name, package_type, target_dir, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_sync_hub",
     category: "Federation",
     summary: "Synchronizes blind fingerprints and distributed cache with remote peer",
-    keyParams: "remote_endpoint, salt, min_tokens, fail_threshold",
+    keyParams:
+      "repo_name, remote_endpoint, org_salt, dry_run, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_correlate_coverage",
@@ -204,26 +211,26 @@ export const MCP_TOOLS_CATALOG: McpToolDef[] = [
     name: "cddm_prune_dead_clones",
     category: "Dead Code",
     summary: "Safely prunes unreachable dead clone clusters and unreferenced code",
-    keyParams: "directory, min_tokens, dry_run, safe_only, threshold, item_ids",
+    keyParams:
+      "directory, min_tokens, dry_run, safe_only, threshold, item_ids, detail, top_k, fields, max_bytes, file_glob, rule_id",
   },
   {
     name: "cddm_trace_reachability",
     category: "Dead Code",
     summary: "Computes cross-package call-graph reachability for polyglot monorepos",
-    keyParams: "directory, min_tokens",
+    keyParams: "directory, min_tokens, detail, top_k, fields, max_bytes, file_glob, rule_id",
   },
   {
     name: "cddm_semantic_neural_scan",
-
     category: "Neural",
     summary: "Dense subword embedding scan for algorithmic equivalence clones",
-    keyParams: "directory, neural_threshold, detail, top_k, fields, max_bytes, file_glob",
+    keyParams: "directory, threshold, code_a, code_b, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_diff_matrix",
     category: "Differential",
     summary: "Evaluates multi-branch and worktree clone drift matrix",
-    keyParams: "base_ref, branches, directory",
+    keyParams: "branches, directory, min_tokens, detail, top_k, fields, max_bytes, file_glob",
   },
 ];
 
