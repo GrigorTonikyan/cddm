@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use crate::types::{CloneType, SuppressionRule};
+use crate::types::{CloneType, SignatureFilterMode, SuppressionRule};
 
 /// Parses raw `.cddmignore` text into a list of `SuppressionRule` records.
 pub fn parse_cddmignore_content(content: &str) -> Vec<SuppressionRule> {
@@ -29,9 +29,33 @@ pub fn parse_cddmignore_content(content: &str) -> Vec<SuppressionRule> {
                     rule_type: "threshold".to_string(),
                     min_tokens: Some(min_tokens),
                     ignored_clone_types: Vec::new(),
+                    signature_filter_mode: None,
                     line_number,
                 });
                 continue;
+            }
+        }
+
+        // Check for [signature-filter] pattern mode=off|signatures|all (alias: ignore=...)
+        if let Some(rest) = trimmed.strip_prefix("[signature-filter]") {
+            let parts: Vec<&str> = rest.split_whitespace().collect();
+            if parts.len() >= 2 {
+                let pattern = parts[0].to_string();
+                let mode_str = parts[1]
+                    .strip_prefix("mode=")
+                    .or_else(|| parts[1].strip_prefix("ignore="))
+                    .unwrap_or("");
+                if let Some(mode) = SignatureFilterMode::parse_mode(mode_str) {
+                    rules.push(SuppressionRule {
+                        pattern,
+                        rule_type: "signature_filter".to_string(),
+                        min_tokens: None,
+                        ignored_clone_types: Vec::new(),
+                        signature_filter_mode: Some(mode),
+                        line_number,
+                    });
+                    continue;
+                }
             }
         }
 
@@ -48,6 +72,7 @@ pub fn parse_cddmignore_content(content: &str) -> Vec<SuppressionRule> {
                     rule_type: "type_filter".to_string(),
                     min_tokens: None,
                     ignored_clone_types: types,
+                    signature_filter_mode: None,
                     line_number,
                 });
                 continue;
@@ -60,6 +85,7 @@ pub fn parse_cddmignore_content(content: &str) -> Vec<SuppressionRule> {
             rule_type: "ignore".to_string(),
             min_tokens: None,
             ignored_clone_types: Vec::new(),
+            signature_filter_mode: None,
             line_number,
         });
     }
@@ -108,6 +134,15 @@ pub fn format_rules_to_raw(rules: &[SuppressionRule]) -> String {
                 r.pattern,
                 type_names.join(",")
             ));
+        } else if r.rule_type == "signature_filter" {
+            let mode = r
+                .signature_filter_mode
+                .unwrap_or(SignatureFilterMode::Signatures);
+            lines.push(format!(
+                "[signature-filter] {} mode={}",
+                r.pattern,
+                mode.as_str()
+            ));
         }
     }
     lines.join("\n")
@@ -138,6 +173,11 @@ build/**
 
 # Exclude specific clone types from detection:
 # [type-filter] src/mocks/** ignore=Exact,Renamed
+
+# Control signature and type-hint boilerplate filtering per path:
+# [signature-filter] **/*.py mode=signatures
+# [signature-filter] src/models/** mode=all
+# [signature-filter] src/strict/** mode=off
 "#
     .to_string()
 }

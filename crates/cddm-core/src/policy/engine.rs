@@ -399,6 +399,8 @@ impl PolicyEngine {
 # max_duplication_pct = 5.0
 # min_dry_score = 90.0
 # detect_type4 = true
+# ignore_signatures = true
+# ignore_signature_patterns = ['^\w+:\s*[\w\[\]\|\s]+=\s*None,?$']
 
 # [dead_code]
 # Enforces dead-code finding limits during `cddm dead-code` and `cddm rules check`.

@@ -114,6 +114,7 @@ pub mod mcp_tools {
     pub const PARAM_IGNORE_TESTS: &str = "ignore_tests";
     pub const PARAM_IGNORE_MOCKS: &str = "ignore_mocks";
     pub const PARAM_IGNORE_GENERATED: &str = "ignore_generated";
+    pub const PARAM_IGNORE_SIGNATURES: &str = "ignore_signatures";
     pub const PARAM_IGNORE_PATTERNS: &str = "ignore_patterns";
     pub const PARAM_LANGUAGES: &str = "languages";
     pub const PARAM_INCLUDE_IGNORED: &str = "include_ignored";

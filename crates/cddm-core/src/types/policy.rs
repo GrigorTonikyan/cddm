@@ -350,6 +350,9 @@ pub struct PolicyConfig {
     /// Policy-level override for excluding mock/fixture files during evaluation
     #[serde(default)]
     pub ignore_mocks: Option<bool>,
+    /// Policy-level override for filtering pure function/method signatures and type-hint boilerplate
+    #[serde(default)]
+    pub ignore_signatures: Option<bool>,
     /// Policy-level override for including .gitignore-ignored files during evaluation
     #[serde(default)]
     pub include_ignored: Option<bool>,

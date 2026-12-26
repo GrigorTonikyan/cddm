@@ -58,7 +58,9 @@ pub fn parse_inline_directives(file_path: &str, content: &str) -> Vec<Suppressio
     let mut directives = Vec::new();
     let mut current_block_start: Option<usize> = None;
 
-    for (idx, line) in content.lines().enumerate() {
+    let lines: Vec<&str> = content.lines().collect();
+
+    for (idx, line) in lines.iter().enumerate() {
         let line_num = idx + 1;
         let trimmed = line.trim();
 
@@ -81,6 +83,17 @@ pub fn parse_inline_directives(file_path: &str, content: &str) -> Vec<Suppressio
                 });
                 current_block_start = None;
             }
+        } else if trimmed.contains("cddm:ignore-signature")
+            || trimmed.contains("cddm-ignore-signature")
+        {
+            let sig_end = find_signature_end_line(&lines, idx + 1);
+            directives.push(SuppressionDirective {
+                file_path: file_path.to_string(),
+                start_line: line_num,
+                end_line: sig_end,
+                directive_type: "ignore_signature".to_string(),
+                reason: Some("signature".to_string()),
+            });
         } else if trimmed.contains("cddm:ignore")
             || trimmed.contains("cddm-ignore")
             || trimmed.contains("#[cddm(allow)]")
@@ -98,7 +111,7 @@ pub fn parse_inline_directives(file_path: &str, content: &str) -> Vec<Suppressio
             directives.push(SuppressionDirective {
                 file_path: file_path.to_string(),
                 start_line: line_num,
-                end_line: content.lines().count(),
+                end_line: lines.len(),
                 directive_type: "ignore_tests".to_string(),
                 reason: Some("#[cfg(test)]".to_string()),
             });
@@ -109,11 +122,64 @@ pub fn parse_inline_directives(file_path: &str, content: &str) -> Vec<Suppressio
         directives.push(SuppressionDirective {
             file_path: file_path.to_string(),
             start_line: start,
-            end_line: content.lines().count(),
+            end_line: lines.len(),
             directive_type: "ignore_block".to_string(),
             reason: None,
         });
     }
 
     directives
+}
+
+const MAX_SIGNATURE_DIRECTIVE_LINES: usize = 40;
+
+fn find_signature_end_line(lines: &[&str], start_idx: usize) -> usize {
+    let end_limit = (start_idx + MAX_SIGNATURE_DIRECTIVE_LINES).min(lines.len());
+    let mut paren_depth: i32 = 0;
+    let mut saw_open_paren = false;
+
+    for (offset, line) in lines.iter().enumerate().take(end_limit).skip(start_idx) {
+        for ch in line.chars() {
+            match ch {
+                '(' => {
+                    paren_depth += 1;
+                    saw_open_paren = true;
+                }
+                ')' => {
+                    paren_depth = (paren_depth - 1).max(0);
+                }
+                _ => {}
+            }
+        }
+        let trimmed = line.trim_end();
+        let header_closed =
+            trimmed.ends_with(':') || trimmed.ends_with('{') || trimmed.ends_with(';');
+        if header_closed && (!saw_open_paren || paren_depth == 0) {
+            return offset + 1;
+        }
+    }
+
+    (start_idx + 1).min(lines.len().max(1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_ignore_signature_directive_covers_multiline_header() {
+        let content = r#"# cddm:ignore-signature
+def suggest_enhancement(
+    title: str,
+    body: str | None = None,
+    labels: list[str] | None = None,
+) -> dict[str, object]:
+    return {"title": title}
+"#;
+        let directives = parse_inline_directives("src/issues.py", content);
+        assert_eq!(directives.len(), 1);
+        assert_eq!(directives[0].directive_type, "ignore_signature");
+        assert_eq!(directives[0].start_line, 1);
+        assert_eq!(directives[0].end_line, 6);
+    }
 }

@@ -270,6 +270,12 @@ impl PolicyConfig {
             .or_else(|| self.scan.as_ref().and_then(|s| s.ignore_mocks))
     }
 
+    /// Returns effective `ignore_signatures`, checking top-level field then `[scan].ignore_signatures`.
+    pub fn effective_ignore_signatures(&self) -> Option<bool> {
+        self.ignore_signatures
+            .or_else(|| self.scan.as_ref().and_then(|s| s.ignore_signatures))
+    }
+
     /// Extracts configured quality gate thresholds from `[scan]` when non-empty.
     pub fn quality_gates(&self) -> Option<QualityGateThresholds> {
         let scan = self.scan.as_ref()?;
@@ -283,13 +289,23 @@ impl PolicyConfig {
 }
 
 impl ScanPolicy {
-    /// Applies configured Type-3/Type-4 detection overrides onto a `ScanConfig`.
+    /// Applies configured detection and signature-filter overrides onto a `ScanConfig`.
     pub fn apply_to(&self, cfg: &mut ScanConfig) {
         if let Some(t3) = self.detect_type3 {
             cfg.detect_type3 = t3;
         }
         if let Some(t4) = self.detect_type4 {
             cfg.detect_type4 = t4;
+        }
+        if let Some(ign_sig) = self.ignore_signatures {
+            cfg.ignore_signatures = ign_sig;
+        }
+        if !self.ignore_signature_patterns.is_empty() {
+            for pat in &self.ignore_signature_patterns {
+                if !cfg.ignore_signature_patterns.contains(pat) {
+                    cfg.ignore_signature_patterns.push(pat.clone());
+                }
+            }
         }
     }
 }

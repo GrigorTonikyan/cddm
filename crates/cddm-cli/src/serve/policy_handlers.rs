@@ -206,6 +206,9 @@ pub async fn policy_evaluate_handler(
     if let Some(ign_mocks) = engine.config().effective_ignore_mocks() {
         scan_config.ignore_mocks = ign_mocks;
     }
+    if let Some(ign_sigs) = engine.config().effective_ignore_signatures() {
+        scan_config.ignore_signatures = ign_sigs;
+    }
     if let Some(ref scan_policy) = engine.config().scan {
         scan_policy.apply_to(&mut scan_config);
     }

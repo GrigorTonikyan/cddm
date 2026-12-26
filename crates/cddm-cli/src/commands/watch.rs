@@ -48,6 +48,8 @@ pub async fn run_watch_command(
         ignore_tests: false,
         ignore_mocks: false,
         ignore_generated: true,
+        ignore_signatures: true,
+        ignore_signature_patterns: vec![],
         rules_path: None,
         enforce_policies: false,
         cross_language,

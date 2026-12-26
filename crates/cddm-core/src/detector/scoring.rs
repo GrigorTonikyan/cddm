@@ -43,7 +43,12 @@ pub fn compute_scan_scoring(
         }
     }
 
-    let language_breakdown: Vec<LanguageStats> = lang_stats_map.into_values().collect();
+    let mut language_breakdown: Vec<LanguageStats> = lang_stats_map.into_values().collect();
+    language_breakdown.sort_by(|a, b| {
+        b.tokens
+            .cmp(&a.tokens)
+            .then_with(|| a.language.cmp(&b.language))
+    });
 
     let norm_path_key =
         |p: &str| -> String { p.replace('\\', "/").trim_start_matches("./").to_string() };

@@ -112,6 +112,7 @@ export const DEFAULT_SCAN_CONFIG: ScanConfig = {
   ignore_tests: false,
   ignore_mocks: false,
   ignore_generated: true,
+  ignore_signatures: true,
   cross_language: false,
 };
 

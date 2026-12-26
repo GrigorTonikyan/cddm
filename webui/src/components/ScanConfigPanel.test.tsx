@@ -70,6 +70,15 @@ describe("ScanConfigPanel Component", () => {
     }
   });
 
+  it("should render Ignore Type Signatures toggle and update config state", () => {
+    render(<ScanConfigPanel />);
+    const sigCheckbox = screen.getByLabelText("Ignore Type Signatures") as HTMLInputElement;
+    expect(sigCheckbox.checked).toBe(true);
+
+    fireEvent.click(sigCheckbox);
+    expect(useCDDMStore.getState().config.ignore_signatures).toBe(false);
+  });
+
   it("should update fail threshold and threads", () => {
     render(<ScanConfigPanel />);
     const failSlider = screen.getByLabelText("Fail Threshold (% Duplication)") as HTMLInputElement;

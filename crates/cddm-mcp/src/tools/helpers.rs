@@ -130,6 +130,11 @@ pub fn build_scan_config_from_mcp_args(
         mcp_tools::PARAM_IGNORE_GENERATED,
         defaults.ignore_generated,
     );
+    let ignore_signatures = get_bool_param(
+        args,
+        mcp_tools::PARAM_IGNORE_SIGNATURES,
+        defaults.ignore_signatures,
+    );
     let languages = get_string_array_param(args, mcp_tools::PARAM_LANGUAGES).unwrap_or_default();
     let ignore_patterns = get_string_array_param(args, mcp_tools::PARAM_IGNORE_PATTERNS)
         .unwrap_or_else(|| defaults.ignore_patterns.clone());
@@ -149,6 +154,7 @@ pub fn build_scan_config_from_mcp_args(
         ignore_tests,
         ignore_mocks,
         ignore_generated,
+        ignore_signatures,
         rules_path,
         ..defaults
     }

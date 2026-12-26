@@ -71,6 +71,8 @@ async fn run_app(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 resolve_negated_flag(args.ignore_tests, args.no_ignore_tests);
             let effective_ignore_mocks =
                 resolve_negated_flag(args.ignore_mocks, args.no_ignore_mocks);
+            let effective_ignore_signatures =
+                resolve_negated_flag(args.ignore_signatures, args.no_ignore_signatures);
             run_scan_command(
                 args.directory,
                 args.min_tokens,
@@ -90,6 +92,7 @@ async fn run_app(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 effective_ignore_tests,
                 effective_ignore_mocks,
                 args.ignore_generated,
+                effective_ignore_signatures,
                 args.rules,
                 args.enforce_policies,
                 enable_cross_lang,
@@ -115,6 +118,8 @@ async fn run_app(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 resolve_negated_flag(args.ignore_tests, args.no_ignore_tests);
             let effective_ignore_mocks =
                 resolve_negated_flag(args.ignore_mocks, args.no_ignore_mocks);
+            let effective_ignore_signatures =
+                resolve_negated_flag(args.ignore_signatures, args.no_ignore_signatures);
             run_diff_command(
                 args.base_ref,
                 args.target_ref,
@@ -132,6 +137,7 @@ async fn run_app(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 effective_ignore_tests,
                 effective_ignore_mocks,
                 args.ignore_generated,
+                effective_ignore_signatures,
                 args.rules,
                 args.enforce_policies,
                 args.cross_language,

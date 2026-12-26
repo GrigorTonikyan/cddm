@@ -388,6 +388,22 @@ export const ScanConfigPanel: React.FC<ScanConfigPanelProps> = ({ className = ""
               Cross-Language (Polyglot)
             </span>
           </label>
+
+          <label
+            htmlFor="scan-toggle-signatures"
+            className="flex items-center gap-2 text-xs font-medium text-slate-300 cursor-pointer select-none"
+          >
+            <input
+              id="scan-toggle-signatures"
+              name="ignore_signatures"
+              aria-label="Ignore Type Signatures"
+              type="checkbox"
+              checked={config?.ignore_signatures ?? true}
+              onChange={(e) => setConfig({ ignore_signatures: e.target.checked })}
+              className="w-4 h-4 rounded border-slate-700 bg-slate-950 text-indigo-500 focus:ring-indigo-500 focus:ring-offset-slate-900"
+            />
+            <span>Ignore Type Signatures</span>
+          </label>
         </div>
       </div>
 

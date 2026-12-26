@@ -110,8 +110,16 @@ pub enum RulesAction {
         #[arg(long, default_value_t = true)]
         ignore_generated: bool,
 
+        /// Automatically filter pure function/method signatures and non-exact type-hint boilerplate (overrides .cddmrules.toml when set)
+        #[arg(long, num_args = 0..=1, default_missing_value = "true")]
+        ignore_signatures: Option<bool>,
+
+        /// Include pure function/method signatures and type-hint boilerplate in policy check
+        #[arg(long, default_value_t = false)]
+        no_ignore_signatures: bool,
+
         #[command(flatten)]
-        projection: super::CliProjectionArgs,
+        projection: Box<super::CliProjectionArgs>,
     },
 }
 

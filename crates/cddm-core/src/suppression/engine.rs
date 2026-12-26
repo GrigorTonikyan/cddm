@@ -2,7 +2,7 @@
 
 use super::directives::{is_generated_header, is_mock_path, is_test_path, parse_inline_directives};
 use super::parser::{format_rules_to_raw, parse_cddmignore_content};
-use crate::types::{CloneType, SuppressionConfig, SuppressionDirective};
+use crate::types::{CloneType, SignatureFilterMode, SuppressionConfig, SuppressionDirective};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use std::collections::HashMap;
 use std::path::Path;
@@ -18,6 +18,8 @@ pub struct SuppressionEngine {
     threshold_overrides: Vec<(Gitignore, usize)>,
     /// Clone type exclusions by pattern: matcher -> Vec<CloneType>
     type_filters: Vec<(Gitignore, Vec<CloneType>)>,
+    /// Signature filtering mode overrides by pattern: matcher -> SignatureFilterMode
+    signature_filters: Vec<(Gitignore, SignatureFilterMode)>,
     /// Cache of parsed inline directives per file: path -> Vec<SuppressionDirective>
     inline_directives_cache: HashMap<String, Vec<SuppressionDirective>>,
 }
@@ -28,6 +30,7 @@ impl SuppressionEngine {
         let mut builder = GitignoreBuilder::new("");
         let mut threshold_overrides = Vec::new();
         let mut type_filters = Vec::new();
+        let mut signature_filters = Vec::new();
 
         for rule in &config.rules {
             if rule.rule_type == "ignore" {
@@ -48,6 +51,15 @@ impl SuppressionEngine {
                 {
                     type_filters.push((gi, rule.ignored_clone_types.clone()));
                 }
+            } else if rule.rule_type == "signature_filter"
+                && let Some(mode) = rule.signature_filter_mode
+            {
+                let mut b = GitignoreBuilder::new("");
+                if b.add_line(None, &rule.pattern).is_ok()
+                    && let Ok(gi) = b.build()
+                {
+                    signature_filters.push((gi, mode));
+                }
             }
         }
 
@@ -65,6 +77,7 @@ impl SuppressionEngine {
             gitignore,
             threshold_overrides,
             type_filters,
+            signature_filters,
             inline_directives_cache: HashMap::new(),
         })
     }
@@ -94,6 +107,7 @@ impl SuppressionEngine {
             gitignore: GitignoreBuilder::new("").build().unwrap(),
             threshold_overrides: Vec::new(),
             type_filters: Vec::new(),
+            signature_filters: Vec::new(),
             inline_directives_cache: HashMap::new(),
         })
     }
@@ -253,9 +267,21 @@ impl SuppressionEngine {
     fn matches_gitignore_pattern(gi: &ignore::gitignore::Gitignore, path: &Path) -> bool {
         let norm_str = path.to_string_lossy().replace('\\', "/");
         let clean_str = norm_str.trim_start_matches("./");
-        gi.matched(path, false).is_ignore()
+        if gi.matched(path, false).is_ignore()
             || gi.matched(Path::new(&norm_str), false).is_ignore()
             || gi.matched(Path::new(clean_str), false).is_ignore()
+        {
+            return true;
+        }
+        // Also match path suffixes so patterns like `src/models/**` work against absolute paths
+        let parts: Vec<&str> = clean_str.split('/').filter(|p| !p.is_empty()).collect();
+        for start in 1..parts.len() {
+            let suffix = parts[start..].join("/");
+            if gi.matched(Path::new(&suffix), false).is_ignore() {
+                return true;
+            }
+        }
+        false
     }
 
     /// Gets the effective minimum token threshold for a file path, taking overrides into account.
@@ -276,6 +302,20 @@ impl SuppressionEngine {
             }
         }
         false
+    }
+
+    /// Resolves the effective `SignatureFilterMode` for a given file path.
+    pub fn get_signature_filter_mode(
+        &self,
+        path: &Path,
+        default_mode: SignatureFilterMode,
+    ) -> SignatureFilterMode {
+        for (gi, mode) in &self.signature_filters {
+            if Self::matches_gitignore_pattern(gi, path) {
+                return *mode;
+            }
+        }
+        default_mode
     }
 
     /// Returns a reference to the active configuration.

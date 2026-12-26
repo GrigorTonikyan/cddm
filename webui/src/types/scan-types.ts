@@ -70,6 +70,8 @@ export interface ScanConfig {
   ignore_tests?: boolean;
   ignore_mocks?: boolean;
   ignore_generated?: boolean;
+  ignore_signatures?: boolean;
+  ignore_signature_patterns?: string[];
   rules_path?: string;
   enforce_policies?: boolean;
   cross_language?: boolean;

@@ -91,6 +91,14 @@ pub struct ScanArgs {
     #[arg(long, default_value_t = true)]
     pub ignore_generated: bool,
 
+    /// Automatically filter pure function/method signatures and non-exact type-hint boilerplate (default: true)
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    pub ignore_signatures: bool,
+
+    /// Include pure function/method signatures and type-hint boilerplate in scan
+    #[arg(long, default_value_t = false)]
+    pub no_ignore_signatures: bool,
+
     /// Path to custom architectural policy rules (.cddmrules.toml)
     #[arg(long)]
     pub rules: Option<PathBuf>,
@@ -203,6 +211,14 @@ pub struct DiffArgs {
     /// Automatically filter auto-generated files with generator headers
     #[arg(long, default_value_t = true)]
     pub ignore_generated: bool,
+
+    /// Automatically filter pure function/method signatures and non-exact type-hint boilerplate (default: true)
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    pub ignore_signatures: bool,
+
+    /// Include pure function/method signatures and type-hint boilerplate in diff scan
+    #[arg(long, default_value_t = false)]
+    pub no_ignore_signatures: bool,
 
     /// Path to custom architectural policy rules (.cddmrules.toml)
     #[arg(long)]

@@ -365,3 +365,102 @@ async fn test_mcp_trace_reachability_tool() {
     .expect("Expected response");
     assert!(resp.error.is_none());
 }
+
+#[tokio::test]
+async fn test_mcp_ignore_signatures_default_and_override() {
+    let dir = tempfile::tempdir().unwrap();
+    let domain_dir = dir.path().join("src/forge_client/domain");
+    let mcp_dir = dir.path().join("src/forge_client/mcp");
+    std::fs::create_dir_all(&domain_dir).unwrap();
+    std::fs::create_dir_all(&mcp_dir).unwrap();
+
+    std::fs::write(
+        domain_dir.join("errors.py"),
+        r#"class VcsDomainError(Exception):
+    def __init__(
+        self,
+        message: str,
+        code: str | None = None,
+        status_code: int | None = None,
+        provider: str | None = None,
+        owner: str | None = None,
+        repo: str | None = None,
+        details: dict | None = None,
+    ) -> None:
+        super().__init__(message)
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        mcp_dir.join("issues.py"),
+        r#"def suggest_enhancement(
+    title: str,
+    body: str | None = None,
+    code: str | None = None,
+    status_code: int | None = None,
+    provider: str | None = None,
+    owner: str | None = None,
+    repo: str | None = None,
+    details: dict | None = None,
+) -> dict:
+    return {"title": title}
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join(".cddmrules.toml"),
+        "[[zero_duplication]]\nname = \"domain-errors-zero-duplication\"\npattern = \"src/forge_client/domain/**\"\nseverity = \"error\"\n",
+    )
+    .unwrap();
+
+    let dir_str = dir.path().to_string_lossy().to_string();
+
+    // Default scan_codebase (ignore_signatures=true) should report 0 clones
+    let resp_default = handle_mcp_request(make_test_req(
+        82,
+        mcp_methods::TOOLS_CALL,
+        Some(json!({
+            "name": mcp_tools::SCAN_CODEBASE,
+            "arguments": {
+                "directory": dir_str,
+                "min_tokens": 30,
+                "ignore_tests": false,
+                "ignore_mocks": false
+            }
+        })),
+    ))
+    .await
+    .expect("Expected scan response");
+    assert!(resp_default.error.is_none());
+    let text = resp_default.result.unwrap()["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(parsed["total_clones"].as_u64().unwrap(), 0);
+
+    // cddm_check_policies with ignore_signatures=false should report the violation
+    let resp_off = handle_mcp_request(make_test_req(
+        83,
+        mcp_methods::TOOLS_CALL,
+        Some(json!({
+            "name": mcp_tools::CHECK_POLICIES,
+            "arguments": {
+                "directory": dir_str,
+                "min_tokens": 30,
+                "ignore_tests": false,
+                "ignore_mocks": false,
+                "ignore_signatures": false
+            }
+        })),
+    ))
+    .await
+    .expect("Expected policy response");
+    assert!(resp_off.error.is_none());
+    let off_text = resp_off.result.unwrap()["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let off_parsed: serde_json::Value = serde_json::from_str(&off_text).unwrap();
+    assert!(off_parsed["total_violations"].as_u64().unwrap() >= 1);
+}

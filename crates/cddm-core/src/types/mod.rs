@@ -32,7 +32,9 @@ pub use scan::{
     DEFAULT_MIN_TOKENS, DEFAULT_RULES_FILE, LanguageStats, LineSpan, MAX_HEALTH_SCORE,
     MIN_HEALTH_SCORE, NormalizedToken, ScanConfig, ScanPhase, ScanProgress, ScanResult,
 };
-pub use suppression::{SuppressionConfig, SuppressionDirective, SuppressionRule};
+pub use suppression::{
+    SignatureFilterMode, SuppressionConfig, SuppressionDirective, SuppressionRule,
+};
 pub use timeline::{FileChurnMetric, TimelineSnapshot, TimelineTrend};
 pub use workflow::{HookStatus, WorkflowPlatform};
 
@@ -301,6 +303,7 @@ mod tests {
             rule_type: "threshold".to_string(),
             min_tokens: Some(100),
             ignored_clone_types: vec![CloneType::Exact],
+            signature_filter_mode: None,
             line_number: 12,
         };
         assert_serde_roundtrip(&rule);
@@ -416,6 +419,7 @@ mod tests {
             route_docs: Vec::new(),
             ignore_tests: None,
             ignore_mocks: None,
+            ignore_signatures: None,
             include_ignored: None,
             raw_toml: Some("[[boundaries]]\nname = \"domain-isolation\"\n".to_string()),
         };

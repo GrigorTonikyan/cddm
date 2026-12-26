@@ -26,6 +26,7 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
                     mcp_tools::PARAM_IGNORE_TESTS: { "type": "boolean", "description": "Exclude test files and test directories (default: true)" },
                     mcp_tools::PARAM_IGNORE_MOCKS: { "type": "boolean", "description": "Exclude mock and fixture files (default: true)" },
                     mcp_tools::PARAM_IGNORE_GENERATED: { "type": "boolean", "description": "Exclude auto-generated files with generator headers (default: true)" },
+                    mcp_tools::PARAM_IGNORE_SIGNATURES: { "type": "boolean", "description": "Exclude pure function/method signatures and non-exact type-hint boilerplate (default: true)" },
                     mcp_tools::PARAM_INCLUDE_IGNORED: { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" },
                     mcp_tools::PARAM_RULES: { "type": "string", "description": "Optional custom path to .cddmrules.toml policy rules file" },
                     mcp_tools::PARAM_MIN_DRY_SCORE: { "type": "number", "description": "Minimum required DRY Health Score (0.0-100.0); emits a quality_gate violation if below" },
@@ -109,6 +110,7 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
                     mcp_tools::PARAM_IGNORE_TESTS: { "type": "boolean", "description": "Exclude test files and test directories (default: true)" },
                     mcp_tools::PARAM_IGNORE_MOCKS: { "type": "boolean", "description": "Exclude mock and fixture files (default: true)" },
                     mcp_tools::PARAM_IGNORE_GENERATED: { "type": "boolean", "description": "Exclude auto-generated files with generator headers (default: true)" },
+                    mcp_tools::PARAM_IGNORE_SIGNATURES: { "type": "boolean", "description": "Exclude pure function/method signatures and non-exact type-hint boilerplate (default: true)" },
                     mcp_tools::PARAM_INCLUDE_IGNORED: { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" }
                 }),
                 &[mcp_tools::PARAM_BASE_REF],
@@ -225,6 +227,7 @@ pub fn get_tool_definitions() -> Vec<serde_json::Value> {
                     mcp_tools::PARAM_IGNORE_TESTS: { "type": "boolean", "description": "Exclude test files and test directories (default: inherits .cddmrules.toml or true)" },
                     mcp_tools::PARAM_IGNORE_MOCKS: { "type": "boolean", "description": "Exclude mock and fixture files (default: inherits .cddmrules.toml or true)" },
                     mcp_tools::PARAM_IGNORE_GENERATED: { "type": "boolean", "description": "Exclude auto-generated files with generator headers (default: true)" },
+                    mcp_tools::PARAM_IGNORE_SIGNATURES: { "type": "boolean", "description": "Exclude pure function/method signatures and non-exact type-hint boilerplate (default: true)" },
                     mcp_tools::PARAM_INCLUDE_IGNORED: { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" }
                 }),
                 &[],
