@@ -25,14 +25,14 @@ export const MCP_TOOLS_CATALOG: McpToolDef[] = [
     category: "Core Scan",
     summary: "Runs full polyglot duplicate code clone detection & DRY scoring",
     keyParams:
-      "directory, min_tokens, languages, ignore_patterns, ignore_tests, ignore_mocks, min_dry_score, max_duplication_pct, detail, top_k, fields, max_bytes, file_glob, rule_id, min_severity, cluster_id",
+      "directory, min_tokens, languages, ignore_patterns, ignore_tests, ignore_mocks, ignore_signatures, min_dry_score, max_duplication_pct, detail, top_k, fields, max_bytes, file_glob, rule_id, min_severity, cluster_id",
   },
   {
     name: "cddm_diff_scan",
     category: "Differential",
     summary: "Differential clone scan comparing working tree against Git revisions",
     keyParams:
-      "base_ref, target_ref, directory, min_tokens, ignore_tests, ignore_mocks, detail, top_k, fields, max_bytes, file_glob",
+      "base_ref, target_ref, directory, min_tokens, ignore_tests, ignore_mocks, ignore_signatures, detail, top_k, fields, max_bytes, file_glob",
   },
   {
     name: "cddm_get_clone_pair",
@@ -108,7 +108,7 @@ export const MCP_TOOLS_CATALOG: McpToolDef[] = [
     summary:
       "Evaluates boundary policies, prohibited patterns, token/line budgets (max_file_lines), and zero-emoji sensors",
     keyParams:
-      "directory, rules, ignore_tests, ignore_mocks, include_ignored, detail, top_k, fields, max_bytes, file_glob, rule_id, min_severity, cluster_id",
+      "directory, rules, ignore_tests, ignore_mocks, ignore_signatures, include_ignored, detail, top_k, fields, max_bytes, file_glob, rule_id, min_severity, cluster_id",
   },
   {
     name: "cddm_heal_refactor",

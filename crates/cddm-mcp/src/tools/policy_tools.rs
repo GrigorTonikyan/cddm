@@ -110,6 +110,9 @@ pub async fn handle_check_policies(
     let explicit_include_ignored = args
         .and_then(|a| a.get(mcp_tools::PARAM_INCLUDE_IGNORED))
         .and_then(|v| v.as_bool());
+    let explicit_ignore_signatures = args
+        .and_then(|a| a.get(mcp_tools::PARAM_IGNORE_SIGNATURES))
+        .and_then(|v| v.as_bool());
     let ignore_generated = get_bool_arg(args, mcp_tools::PARAM_IGNORE_GENERATED, true);
 
     let effective_ignore_tests = explicit_ignore_tests
@@ -117,6 +120,9 @@ pub async fn handle_check_policies(
         .unwrap_or(true);
     let effective_ignore_mocks = explicit_ignore_mocks
         .or(engine.config().effective_ignore_mocks())
+        .unwrap_or(true);
+    let effective_ignore_signatures = explicit_ignore_signatures
+        .or(engine.config().effective_ignore_signatures())
         .unwrap_or(true);
     let effective_include_ignored = explicit_include_ignored
         .or(engine.config().include_ignored)
@@ -130,11 +136,15 @@ pub async fn handle_check_policies(
         ignore_tests: effective_ignore_tests,
         ignore_mocks: effective_ignore_mocks,
         ignore_generated,
+        ignore_signatures: effective_ignore_signatures,
         include_ignored: effective_include_ignored,
         ..Default::default()
     };
     if let Some(ref scan_policy) = engine.config().scan {
         scan_policy.apply_to(&mut config);
+    }
+    if let Some(explicit_sig) = explicit_ignore_signatures {
+        config.ignore_signatures = explicit_sig;
     }
 
     let eval_opts = PolicyEvaluationOptions {

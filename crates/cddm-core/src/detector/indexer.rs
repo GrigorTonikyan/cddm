@@ -85,6 +85,15 @@ impl PartitionedCloneIndex {
                         }
                     }
                 }
+                for locs in merged_shard.values_mut() {
+                    locs.sort_by(|a, b| {
+                        a.file_idx
+                            .cmp(&b.file_idx)
+                            .then(a.span.line_start.cmp(&b.span.line_start))
+                            .then(a.span.line_end.cmp(&b.span.line_end))
+                            .then(a.span.byte_offset.cmp(&b.span.byte_offset))
+                    });
+                }
                 merged_shard
             })
             .collect();
@@ -129,13 +138,39 @@ impl PartitionedCloneIndex {
                                     }
                                 }
 
+                                let (first_loc, second_loc) = {
+                                    let key_a = (
+                                        parsed_files[loc_a.file_idx].path.as_str(),
+                                        loc_a.span.line_start,
+                                        loc_a.span.line_end,
+                                        loc_a.span.byte_offset,
+                                    );
+                                    let key_b = (
+                                        parsed_files[loc_b.file_idx].path.as_str(),
+                                        loc_b.span.line_start,
+                                        loc_b.span.line_end,
+                                        loc_b.span.byte_offset,
+                                    );
+                                    if key_a <= key_b {
+                                        (loc_a, loc_b)
+                                    } else {
+                                        (loc_b, loc_a)
+                                    }
+                                };
+
                                 let (author_a, author_b) = if config.enable_git_blame {
                                     (
                                         default_author.clone().map(|(n, d)| {
-                                            format!("{} (line {}, {})", n, loc_a.span.line_start, d)
+                                            format!(
+                                                "{} (line {}, {})",
+                                                n, first_loc.span.line_start, d
+                                            )
                                         }),
                                         default_author.clone().map(|(n, d)| {
-                                            format!("{} (line {}, {})", n, loc_b.span.line_start, d)
+                                            format!(
+                                                "{} (line {}, {})",
+                                                n, second_loc.span.line_start, d
+                                            )
                                         }),
                                     )
                                 } else {
@@ -143,12 +178,12 @@ impl PartitionedCloneIndex {
                                 };
 
                                 raw_pairs.push(ClonePair {
-                                    file_a: parsed_files[loc_a.file_idx].path.clone(),
-                                    start_line_a: loc_a.span.line_start,
-                                    end_line_a: loc_a.span.line_end,
-                                    file_b: parsed_files[loc_b.file_idx].path.clone(),
-                                    start_line_b: loc_b.span.line_start,
-                                    end_line_b: loc_b.span.line_end,
+                                    file_a: parsed_files[first_loc.file_idx].path.clone(),
+                                    start_line_a: first_loc.span.line_start,
+                                    end_line_a: first_loc.span.line_end,
+                                    file_b: parsed_files[second_loc.file_idx].path.clone(),
+                                    start_line_b: second_loc.span.line_start,
+                                    end_line_b: second_loc.span.line_end,
                                     token_count: k,
                                     similarity: 1.0,
                                     fragment_hash: format!("{:x}-{:x}", hash.0, hash.1),
@@ -221,6 +256,12 @@ pub fn index_and_match_clone_pairs(
             || pair.clone_type == CloneType::Exact
     });
 
+    super::signature_filter::filter_signature_boilerplate_pairs(
+        &mut merged_pairs,
+        config,
+        suppression_engine,
+    );
+
     // Filter out clone pairs if detect_type3 is disabled
     if !config.detect_type3 {
         merged_pairs.retain(|pair| pair.clone_type != crate::types::CloneType::NearMiss);
@@ -246,7 +287,39 @@ pub fn index_and_match_clone_pairs(
         pair.token_count >= req_min
     });
 
+    sort_clone_pairs_canonical(&mut merged_pairs);
+
     (merged_pairs, total_tokens)
+}
+
+fn canonicalize_pair_orientation(pair: &mut ClonePair) {
+    let key_a = (pair.file_a.as_str(), pair.start_line_a, pair.end_line_a);
+    let key_b = (pair.file_b.as_str(), pair.start_line_b, pair.end_line_b);
+    if key_a > key_b {
+        std::mem::swap(&mut pair.file_a, &mut pair.file_b);
+        std::mem::swap(&mut pair.start_line_a, &mut pair.start_line_b);
+        std::mem::swap(&mut pair.end_line_a, &mut pair.end_line_b);
+        std::mem::swap(&mut pair.author_a, &mut pair.author_b);
+    }
+}
+
+fn cmp_clone_pairs_total_order(a: &ClonePair, b: &ClonePair) -> std::cmp::Ordering {
+    a.file_a
+        .cmp(&b.file_a)
+        .then(a.file_b.cmp(&b.file_b))
+        .then(a.start_line_a.cmp(&b.start_line_a))
+        .then(a.start_line_b.cmp(&b.start_line_b))
+        .then(a.end_line_a.cmp(&b.end_line_a))
+        .then(a.end_line_b.cmp(&b.end_line_b))
+        .then(a.fragment_hash.cmp(&b.fragment_hash))
+}
+
+fn sort_clone_pairs_canonical(pairs: &mut [ClonePair]) {
+    pairs.sort_by(|a, b| {
+        b.token_count
+            .cmp(&a.token_count)
+            .then_with(|| cmp_clone_pairs_total_order(a, b))
+    });
 }
 
 /// Merges overlapping and adjacent clone pairs based on token distance.
@@ -263,13 +336,11 @@ where
         return Vec::new();
     }
 
-    raw_pairs.sort_by(|a, b| {
-        a.file_a
-            .cmp(&b.file_a)
-            .then(a.file_b.cmp(&b.file_b))
-            .then(a.start_line_a.cmp(&b.start_line_a))
-            .then(a.start_line_b.cmp(&b.start_line_b))
-    });
+    for pair in &mut raw_pairs {
+        canonicalize_pair_orientation(pair);
+    }
+
+    raw_pairs.sort_by(cmp_clone_pairs_total_order);
 
     let mut merged_pairs = Vec::new();
     let mut push_pair_if_valid = |mut pair: ClonePair| {
@@ -314,6 +385,6 @@ where
 
     push_pair_if_valid(current);
     crate::types::deduplicate_clone_pairs(&mut merged_pairs);
-    merged_pairs.sort_by_key(|b| std::cmp::Reverse(b.token_count));
+    sort_clone_pairs_canonical(&mut merged_pairs);
     merged_pairs
 }

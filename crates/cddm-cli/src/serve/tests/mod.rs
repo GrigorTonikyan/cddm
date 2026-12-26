@@ -373,6 +373,7 @@ async fn test_policy_rules_get_and_post_handlers() {
         route_docs: vec![],
         ignore_tests: None,
         ignore_mocks: None,
+        ignore_signatures: None,
         include_ignored: None,
         raw_toml: None,
     };

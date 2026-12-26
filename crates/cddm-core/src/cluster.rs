@@ -1,5 +1,5 @@
 use crate::types::{CloneCluster, CloneLocation, ClonePair, CloneType};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Disjoint-Set Union (Union-Find) with path compression and rank optimization.
 pub(crate) struct UnionFind {
@@ -58,9 +58,37 @@ pub fn cluster_clone_pairs(pairs: &[ClonePair]) -> Vec<CloneCluster> {
         }
     };
 
-    // Pre-register all locations
+    // Pre-sort pair indices canonically so clustering is invariant to input permutation.
+    let mut ordered_pair_indices: Vec<usize> = (0..pairs.len()).collect();
+    ordered_pair_indices.sort_by(|&ia, &ib| {
+        let pa = &pairs[ia];
+        let pb = &pairs[ib];
+        let loc_a1 = (pa.file_a.as_str(), pa.start_line_a, pa.end_line_a);
+        let loc_a2 = (pa.file_b.as_str(), pa.start_line_b, pa.end_line_b);
+        let (min_a, max_a) = if loc_a1 <= loc_a2 {
+            (loc_a1, loc_a2)
+        } else {
+            (loc_a2, loc_a1)
+        };
+        let loc_b1 = (pb.file_a.as_str(), pb.start_line_a, pb.end_line_a);
+        let loc_b2 = (pb.file_b.as_str(), pb.start_line_b, pb.end_line_b);
+        let (min_b, max_b) = if loc_b1 <= loc_b2 {
+            (loc_b1, loc_b2)
+        } else {
+            (loc_b2, loc_b1)
+        };
+        min_a
+            .cmp(&min_b)
+            .then_with(|| max_a.cmp(&max_b))
+            .then_with(|| pb.token_count.cmp(&pa.token_count))
+            .then_with(|| pa.clone_type.as_str().cmp(pb.clone_type.as_str()))
+            .then_with(|| pa.fragment_hash.cmp(&pb.fragment_hash))
+    });
+
+    // Pre-register all locations in canonical pair order
     let mut edges: Vec<(usize, usize, usize)> = Vec::with_capacity(pairs.len());
-    for (pair_idx, pair) in pairs.iter().enumerate() {
+    for pair_idx in ordered_pair_indices {
+        let pair = &pairs[pair_idx];
         let loc_a = CloneLocation {
             file: pair.file_a.clone(),
             start_line: pair.start_line_a,
@@ -84,17 +112,17 @@ pub fn cluster_clone_pairs(pairs: &[ClonePair]) -> Vec<CloneCluster> {
         uf.union(idx_a, idx_b);
     }
 
-    // Group locations and pairs by component root
-    let mut component_locations: HashMap<usize, Vec<usize>> = HashMap::new();
-    let mut component_pair_indices: HashMap<usize, Vec<usize>> = HashMap::new();
+    // Group locations and pairs by component root using ordered maps
+    let mut component_locations: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    let mut component_pair_indices: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
 
     for i in 0..locations.len() {
         let root = uf.find(i);
         component_locations.entry(root).or_default().push(i);
     }
 
-    for &(_, _, pair_idx) in &edges {
-        let root = uf.find(edges[pair_idx].0);
+    for &(idx_a, _, pair_idx) in &edges {
+        let root = uf.find(idx_a);
         component_pair_indices
             .entry(root)
             .or_default()
@@ -174,16 +202,24 @@ pub fn cluster_clone_pairs(pairs: &[ClonePair]) -> Vec<CloneCluster> {
         });
     }
 
-    // Sort clusters by token count descending, then occurrences count descending, then file path
+    // Sort clusters with a strict total order
     raw_clusters.sort_by(|a, b| {
         b.token_count
             .cmp(&a.token_count)
-            .then(b.occurrences.len().cmp(&a.occurrences.len()))
+            .then_with(|| b.occurrences.len().cmp(&a.occurrences.len()))
             .then_with(|| {
-                let first_a = a.occurrences.first().map(|o| &o.file);
-                let first_b = b.occurrences.first().map(|o| &o.file);
-                first_a.cmp(&first_b)
+                let occ_a = a
+                    .occurrences
+                    .iter()
+                    .map(|o| (o.file.as_str(), o.start_line, o.end_line));
+                let occ_b = b
+                    .occurrences
+                    .iter()
+                    .map(|o| (o.file.as_str(), o.start_line, o.end_line));
+                occ_a.cmp(occ_b)
             })
+            .then_with(|| a.clone_type.as_str().cmp(b.clone_type.as_str()))
+            .then_with(|| a.fragment_hash.cmp(&b.fragment_hash))
     });
 
     // Assign 1-based sequential IDs
@@ -344,5 +380,58 @@ mod tests {
         assert_eq!(clusters[1].token_count, 60);
         assert_eq!(clusters[1].occurrences.len(), 3);
         assert_eq!(clusters[1].clone_type, CloneType::NearMiss);
+    }
+
+    #[test]
+    fn test_cluster_permutation_invariant_with_ties() {
+        let p1 = make_test_pair(
+            "src/a.py",
+            10,
+            20,
+            "src/b.py",
+            15,
+            25,
+            45,
+            0.78,
+            CloneType::NearMiss,
+        );
+        let p2 = make_test_pair(
+            "src/a.py",
+            30,
+            40,
+            "src/c.py",
+            50,
+            60,
+            45,
+            0.78,
+            CloneType::NearMiss,
+        );
+        let p3 = make_test_pair(
+            "src/d.py",
+            1,
+            12,
+            "src/e.py",
+            1,
+            12,
+            45,
+            0.78,
+            CloneType::NearMiss,
+        );
+
+        let mut p1_rev = p1.clone();
+        std::mem::swap(&mut p1_rev.file_a, &mut p1_rev.file_b);
+        std::mem::swap(&mut p1_rev.start_line_a, &mut p1_rev.start_line_b);
+        std::mem::swap(&mut p1_rev.end_line_a, &mut p1_rev.end_line_b);
+
+        let baseline = cluster_clone_pairs(&[p1.clone(), p2.clone(), p3.clone()]);
+        assert_eq!(baseline.len(), 3);
+
+        let perm_a = cluster_clone_pairs(&[p3.clone(), p2.clone(), p1_rev.clone()]);
+        let perm_b = cluster_clone_pairs(&[p2.clone(), p3.clone(), p1.clone()]);
+        let perm_c = cluster_clone_pairs(&[p1_rev, p3, p2]);
+
+        assert_eq!(perm_a, baseline);
+        assert_eq!(perm_b, baseline);
+        assert_eq!(perm_c, baseline);
     }
 }

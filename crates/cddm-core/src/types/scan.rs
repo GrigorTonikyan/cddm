@@ -4,6 +4,10 @@ use super::clone::{CloneCluster, ClonePair};
 use super::policy::PolicyViolation;
 use serde::{Deserialize, Serialize};
 
+fn default_true() -> bool {
+    true
+}
+
 /// Default minimum token count required to classify a fragment as a clone.
 pub const DEFAULT_MIN_TOKENS: usize = 50;
 
@@ -194,6 +198,12 @@ pub struct ScanConfig {
     pub ignore_mocks: bool,
     /// Automatically filter auto-generated files with generator headers (default: true)
     pub ignore_generated: bool,
+    /// Automatically filter pure function/method signatures and non-exact type-hint boilerplate (default: true)
+    #[serde(default = "default_true")]
+    pub ignore_signatures: bool,
+    /// Additional regex patterns describing boilerplate type-signature lines to ignore
+    #[serde(default)]
+    pub ignore_signature_patterns: Vec<String>,
     /// Custom path to .cddmrules.toml file (default: None, loads from root directory if present)
     pub rules_path: Option<String>,
     /// Enforce policy compliance and fail if violations exist (default: false)
@@ -228,6 +238,8 @@ impl Default for ScanConfig {
             ignore_tests: true,
             ignore_mocks: true,
             ignore_generated: true,
+            ignore_signatures: true,
+            ignore_signature_patterns: Vec::new(),
             rules_path: None,
             enforce_policies: false,
             cross_language: false,

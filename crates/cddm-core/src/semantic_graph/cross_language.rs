@@ -92,7 +92,15 @@ where
     let cancel_flag = Arc::new(AtomicBool::new(false));
 
     let file_paths = discover_candidate_files(config, &suppression_engine, &cancel_flag)?;
-    let extracted = extract_workspace_cfgs_parallel(&file_paths);
+    let mut extracted = extract_workspace_cfgs_parallel(&file_paths);
+    extracted.sort_by(|a, b| {
+        a.cfg
+            .file_path
+            .cmp(&b.cfg.file_path)
+            .then_with(|| a.cfg.line_start.cmp(&b.cfg.line_start))
+            .then_with(|| a.cfg.line_end.cmp(&b.cfg.line_end))
+            .then_with(|| a.cfg.function_name.cmp(&b.cfg.function_name))
+    });
 
     let mut candidate_pairs = Vec::new();
     for i in 0..extracted.len() {
@@ -190,11 +198,17 @@ where
         })
         .collect();
 
-    // Sort by hybrid score descending
+    // Sort by hybrid score descending with deterministic tie-breakers
     clone_pairs.sort_by(|a, b| {
         b.hybrid_score
             .partial_cmp(&a.hybrid_score)
             .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.file_a.cmp(&b.file_a))
+            .then_with(|| a.lines_a.cmp(&b.lines_a))
+            .then_with(|| a.file_b.cmp(&b.file_b))
+            .then_with(|| a.lines_b.cmp(&b.lines_b))
+            .then_with(|| a.function_a.cmp(&b.function_a))
+            .then_with(|| a.function_b.cmp(&b.function_b))
     });
 
     Ok(clone_pairs)

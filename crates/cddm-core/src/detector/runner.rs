@@ -298,6 +298,7 @@ pub async fn run_scan(
                 for (p, _) in newly_parsed_and_entries {
                     all_files.push(p);
                 }
+                all_files.sort_by(|a, b| a.path.cmp(&b.path));
 
                 Arc::new(all_files)
             })
@@ -371,6 +372,11 @@ pub async fn run_scan(
                                 }
                             },
                         ),
+                    );
+                    super::signature_filter::filter_signature_boilerplate_pairs(
+                        &mut pairs,
+                        &config_clone,
+                        &suppression_engine_clone,
                     );
                 }
 

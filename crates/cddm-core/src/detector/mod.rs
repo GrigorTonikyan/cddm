@@ -6,15 +6,20 @@ pub(crate) mod progress;
 pub mod runner;
 pub mod scoring;
 pub mod semantic;
+pub mod signature_filter;
 pub mod types;
 
 pub use scoring::compute_scan_scoring;
 pub use semantic::evaluate_and_merge_semantic_clones;
+pub use signature_filter::filter_signature_boilerplate_pairs;
 
 pub use discovery::{discover_candidate_files, init_policy_engine, init_suppression_engine};
 pub use indexer::index_and_match_clone_pairs;
 pub use runner::run_scan;
 pub use types::{Location, ParsedFile, count_tokens_in_line_span};
+
+#[cfg(test)]
+mod determinism_tests;
 
 #[cfg(test)]
 mod tests {
@@ -42,6 +47,8 @@ mod tests {
             ignore_tests: false,
             ignore_mocks: false,
             ignore_generated: true,
+            ignore_signatures: true,
+            ignore_signature_patterns: vec![],
             rules_path: None,
             enforce_policies: false,
             cross_language: false,

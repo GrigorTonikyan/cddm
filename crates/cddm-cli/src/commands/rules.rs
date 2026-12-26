@@ -48,6 +48,8 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
             ignore_mocks,
             no_ignore_mocks,
             ignore_generated,
+            ignore_signatures,
+            no_ignore_signatures,
             projection,
         } => {
             let engine = PolicyEngine::discover(&directory, rules.as_deref());
@@ -61,6 +63,11 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
             } else {
                 ignore_mocks
             };
+            let force_ignore_signatures = if no_ignore_signatures {
+                Some(false)
+            } else {
+                ignore_signatures
+            };
             let force_include_ignored = include_ignored.then_some(true);
 
             let effective_ignore_tests = force_ignore_tests
@@ -68,6 +75,9 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
                 .unwrap_or(true);
             let effective_ignore_mocks = force_ignore_mocks
                 .or(engine.config().effective_ignore_mocks())
+                .unwrap_or(true);
+            let effective_ignore_signatures = force_ignore_signatures
+                .or(engine.config().effective_ignore_signatures())
                 .unwrap_or(true);
             let effective_include_ignored = force_include_ignored
                 .or(engine.config().include_ignored)
@@ -81,11 +91,15 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
                 ignore_tests: effective_ignore_tests,
                 ignore_mocks: effective_ignore_mocks,
                 ignore_generated,
+                ignore_signatures: effective_ignore_signatures,
                 include_ignored: effective_include_ignored,
                 ..Default::default()
             };
             if let Some(ref scan_policy) = engine.config().scan {
                 scan_policy.apply_to(&mut config);
+            }
+            if let Some(explicit_sig) = force_ignore_signatures {
+                config.ignore_signatures = explicit_sig;
             }
 
             let (tx, _rx) = mpsc::channel(100);

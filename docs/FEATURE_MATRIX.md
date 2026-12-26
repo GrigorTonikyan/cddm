@@ -1,7 +1,7 @@
 # CDDM — Exhaustive Feature Matrix & Test Verification Record
 
 > Every feature variant maps to a real test with actual file paths and empirically verified results.
-> Last verified: 2026-08-27 | Rust: 456 #[test] units | WebUI: 341 tests across 79 suites | Scripts & MCP: 281 tests across 69 suites | CI Workflows: PASS
+> Last verified: 2026-08-27 | Rust: 471 #[test] units | WebUI: 342 tests across 79 suites | Scripts & MCP: 281 tests across 69 suites | CI Workflows: PASS
 
 ---
 
@@ -358,7 +358,7 @@
 
 ---
 
-## 2. WebUI Frontend — React 19 + TypeScript + Vitest (341 unit tests across 79 suites)
+## 2. WebUI Frontend — React 19 + TypeScript + Vitest (342 unit tests across 79 suites)
 
 | Module                      | Test Suite File                                                                       | Test Cases | Status |
 | :-------------------------- | :------------------------------------------------------------------------------------ | :--------- | :----- |
@@ -384,7 +384,7 @@
 | Refactor Patch Modal        | `webui/src/components/RefactorPatchModal.test.tsx`                                    | 4 tests    | PASS   |
 | Refactor Sandbox Modal      | `webui/src/components/RefactorSandboxModal.test.tsx`                                  | 8 tests    | PASS   |
 | Scan Config Modal           | `webui/src/components/ScanConfigModal.test.tsx`                                       | 6 tests    | PASS   |
-| Scan Config Panel           | `webui/src/components/ScanConfigPanel.test.tsx`                                       | 8 tests    | PASS   |
+| Scan Config Panel           | `webui/src/components/ScanConfigPanel.test.tsx`                                       | 9 tests    | PASS   |
 | Scan Progress Bar           | `webui/src/components/ScanProgressBar.test.tsx`                                       | 3 tests    | PASS   |
 | Scan Results                | `webui/src/components/ScanResults.test.tsx`                                           | 7 tests    | PASS   |
 | Semantic Graph Modal        | `webui/src/components/SemanticGraphModal.test.tsx`                                    | 4 tests    | PASS   |

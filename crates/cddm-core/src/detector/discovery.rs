@@ -132,6 +132,7 @@ pub fn discover_candidate_files(
         }
     }
 
+    files_to_process.sort();
     Ok(files_to_process)
 }
 

@@ -25,6 +25,12 @@ pub struct ScanPolicy {
     /// Override for excluding mock/fixture files during `cddm rules check`
     #[serde(default)]
     pub ignore_mocks: Option<bool>,
+    /// Override for filtering pure function/method signatures and type-hint boilerplate
+    #[serde(default)]
+    pub ignore_signatures: Option<bool>,
+    /// Additional regex patterns describing boilerplate type-signature lines to ignore
+    #[serde(default)]
+    pub ignore_signature_patterns: Vec<String>,
     /// Violation severity when quality thresholds fail (default: Error)
     #[serde(default)]
     pub severity: Option<PolicySeverity>,

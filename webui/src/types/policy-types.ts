@@ -102,6 +102,7 @@ export interface TokenBudgetRule {
   max_file_lines?: number;
   ignore_tests?: boolean;
   ignore_mocks?: boolean;
+  ignore_signatures?: boolean;
   include_ignored?: boolean;
   severity: PolicySeverity;
   remediation?: string;
@@ -119,6 +120,7 @@ export interface LineBudgetRule {
   max_file_lines: number;
   ignore_tests?: boolean;
   ignore_mocks?: boolean;
+  ignore_signatures?: boolean;
   include_ignored?: boolean;
   severity: PolicySeverity;
   remediation?: string;
@@ -177,6 +179,8 @@ export interface ScanPolicy {
   detect_type4?: boolean;
   ignore_tests?: boolean;
   ignore_mocks?: boolean;
+  ignore_signatures?: boolean;
+  ignore_signature_patterns?: string[];
   severity?: PolicySeverity;
   remediation?: string;
 }
@@ -212,6 +216,7 @@ export interface PolicyConfig {
   route_docs?: RouteDocsPolicy[];
   ignore_tests?: boolean;
   ignore_mocks?: boolean;
+  ignore_signatures?: boolean;
   include_ignored?: boolean;
   raw_toml?: string;
 }
