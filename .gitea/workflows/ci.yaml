@@ -119,8 +119,6 @@ jobs:
   workspace-governance-ci:
     name: Workspace Standards & Polyglot Quality Gate
     runs-on: ubuntu-latest
-    container:
-      image: git.gt-web-dev.com/gt-dev/bun-node-alpine-ci:latest@sha256:e9c1311427f9967f5c05f757c1d3341cc53f3e057fabeb876230c99532776415
     steps:
       - name: Checkout Code
         uses: self:gt-dev/actions/checkout@v1
