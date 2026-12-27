@@ -16,7 +16,7 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(ciYaml).toContain("self:gt-dev/actions/gitleaks-scan@v1");
     expect(ciYaml).toContain("self:gt-dev/actions/setup-toolchains@v1");
     expect(ciYaml).toContain("self:gt-dev/actions/verify-issue-checklists@v1");
-    expect(ciYaml).toContain("bun-node-alpine-ci:latest");
+    expect(ciYaml).not.toContain("bun-node-alpine-ci");
     expect(ciYaml).toContain('sccache: "true"');
     expect(ciYaml).toContain("tests/e2e/test-results/");
     expect(ciYaml).toContain("tests/e2e/playwright-report/");
@@ -56,7 +56,8 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(releaseYaml).not.toContain("|| 'git.gt-web-dev.com'");
     expect(releaseYaml).toContain("self:gt-dev/actions/docker-build-push@v1");
     expect(releaseYaml).toContain("self:gt-dev/actions/publish-release@");
-    expect(releaseYaml).toContain("scripts/mirror-github-releases.ts --ensure-tag");
+    expect(releaseYaml).not.toContain("Ensure Release Tag Exists on GitHub Push Mirror");
+    expect(releaseYaml).not.toContain("gt-dev/actions#77");
     expect(releaseYaml).toContain('mirror-github: "true"');
     expect(releaseYaml).toContain("GH_MIRROR_TOKEN");
     expect(releaseYaml).toContain("publish-npm:");
