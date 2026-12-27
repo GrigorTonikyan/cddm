@@ -70,6 +70,14 @@ pub enum RulesAction {
         #[arg(short, long)]
         rules: Option<PathBuf>,
 
+        /// Glob patterns to ignore (e.g. backup/**, vendor/**)
+        #[arg(short, long)]
+        ignore: Vec<String>,
+
+        /// Custom path to .cddmignore configuration file
+        #[arg(long)]
+        cddmignore: Option<PathBuf>,
+
         /// Minimum token count for clone detection
         #[arg(short, long, default_value_t = cddm_core::DEFAULT_MIN_TOKENS)]
         min_tokens: usize,

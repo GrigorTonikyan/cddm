@@ -3,8 +3,8 @@
 use crate::dead_code::{DeadCodeConfig, DeadCodeSummary, run_dead_code_detection};
 use crate::error::CddmError;
 use crate::types::{
-    DeadCodeGateResult, DeadCodePolicy, PolicyConfig, PolicyEvaluationResult, PolicySeverity,
-    PolicyViolation, ScanConfig, ScanPolicy, ScanResult,
+    DeadCodeGateResult, DeadCodePolicy, PolicyConfig, PolicyEvaluationOptions,
+    PolicyEvaluationResult, PolicySeverity, PolicyViolation, ScanConfig, ScanPolicy, ScanResult,
 };
 
 pub const RULE_TYPE_QUALITY_GATE: &str = "quality_gate";
@@ -234,6 +234,19 @@ pub async fn evaluate_dead_code_policy(
     config: &PolicyConfig,
     include_ignored: bool,
 ) -> Result<Vec<PolicyViolation>, CddmError> {
+    let options = PolicyEvaluationOptions {
+        include_ignored,
+        ..Default::default()
+    };
+    evaluate_dead_code_policy_with_options(directory, config, &options).await
+}
+
+/// Runs dead-code detection with explicit ignore/suppression options when `[dead_code]` gate is configured.
+pub async fn evaluate_dead_code_policy_with_options(
+    directory: &str,
+    config: &PolicyConfig,
+    options: &PolicyEvaluationOptions,
+) -> Result<Vec<PolicyViolation>, CddmError> {
     let Some(ref dc_policy) = config.dead_code else {
         return Ok(Vec::new());
     };
@@ -247,7 +260,9 @@ pub async fn evaluate_dead_code_policy(
             .min_tokens
             .unwrap_or_else(|| DeadCodeConfig::default().min_tokens),
         static_only: dc_policy.static_only.unwrap_or(false),
-        include_ignored: Some(include_ignored),
+        ignore: (!options.ignore_patterns.is_empty()).then(|| options.ignore_patterns.clone()),
+        include_ignored: Some(options.include_ignored),
+        cddmignore_path: options.cddmignore_path.clone(),
         ..Default::default()
     };
 

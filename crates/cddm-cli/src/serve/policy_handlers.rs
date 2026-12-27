@@ -172,6 +172,10 @@ pub enum PolicyEvaluatePayload {
     Detailed {
         directory: Option<String>,
         config: Option<PolicyConfig>,
+        #[serde(default)]
+        ignore_patterns: Option<Vec<String>>,
+        #[serde(default)]
+        cddmignore_path: Option<String>,
     },
     Direct(PolicyConfig),
     #[default]
@@ -182,10 +186,15 @@ pub async fn policy_evaluate_handler(
     State(state): State<AppState>,
     Json(payload): Json<PolicyEvaluatePayload>,
 ) -> Result<Json<PolicyEvaluationResult>, (StatusCode, String)> {
-    let (directory, explicit_cfg) = match payload {
-        PolicyEvaluatePayload::Detailed { directory, config } => (directory, config),
-        PolicyEvaluatePayload::Direct(cfg) => (None, Some(cfg)),
-        PolicyEvaluatePayload::None => (None, None),
+    let (directory, explicit_cfg, ignore_patterns, cddmignore_path) = match payload {
+        PolicyEvaluatePayload::Detailed {
+            directory,
+            config,
+            ignore_patterns,
+            cddmignore_path,
+        } => (directory, config, ignore_patterns, cddmignore_path),
+        PolicyEvaluatePayload::Direct(cfg) => (None, Some(cfg), None, None),
+        PolicyEvaluatePayload::None => (None, None, None, None),
     };
 
     let engine = if let Some(cfg) = explicit_cfg {
@@ -211,6 +220,12 @@ pub async fn policy_evaluate_handler(
     }
     if let Some(ref scan_policy) = engine.config().scan {
         scan_policy.apply_to(&mut scan_config);
+    }
+    if let Some(patterns) = ignore_patterns {
+        scan_config.ignore_patterns = patterns;
+    }
+    if let Some(ignore_path) = cddmignore_path {
+        scan_config.cddmignore_path = Some(ignore_path);
     }
     let eval_opts = cddm_core::PolicyEvaluationOptions::from_scan_config(&scan_config);
 
@@ -238,12 +253,9 @@ pub async fn policy_evaluate_handler(
         .target_directory
         .as_deref()
         .unwrap_or(&scan_config.directory);
-    if let Ok(dead_violations) = cddm_core::evaluate_dead_code_policy(
-        target_dir,
-        engine.config(),
-        scan_config.include_ignored,
-    )
-    .await
+    if let Ok(dead_violations) =
+        cddm_core::evaluate_dead_code_policy_with_options(target_dir, engine.config(), &eval_opts)
+            .await
     {
         eval.push_violations(dead_violations);
     }

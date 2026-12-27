@@ -8,7 +8,7 @@ use crate::protocol::{
 };
 use cddm_core::{
     DetailLevel, PolicyEngine, PolicyEvaluationOptions, ScanConfig, SuppressionEngine,
-    evaluate_dead_code_policy, project_policy_result, run_scan,
+    evaluate_dead_code_policy_with_options, project_policy_result, run_scan,
 };
 use serde_json::json;
 use std::path::Path;
@@ -114,6 +114,11 @@ pub async fn handle_check_policies(
         .and_then(|a| a.get(mcp_tools::PARAM_IGNORE_SIGNATURES))
         .and_then(|v| v.as_bool());
     let ignore_generated = get_bool_arg(args, mcp_tools::PARAM_IGNORE_GENERATED, true);
+    let ignore_patterns =
+        crate::tools::helpers::get_string_array_param(args, mcp_tools::PARAM_IGNORE_PATTERNS)
+            .unwrap_or_default();
+    let cddmignore_path =
+        crate::tools::helpers::get_string_param(args, mcp_tools::PARAM_CDDMIGNORE);
 
     let effective_ignore_tests = explicit_ignore_tests
         .or(engine.config().effective_ignore_tests())
@@ -131,6 +136,12 @@ pub async fn handle_check_policies(
     let mut config = ScanConfig {
         directory: dir.to_string(),
         min_tokens,
+        ignore_patterns: if ignore_patterns.is_empty() {
+            ScanConfig::default().ignore_patterns
+        } else {
+            ignore_patterns.clone()
+        },
+        cddmignore_path: cddmignore_path.clone(),
         rules_path: rules_path.clone(),
         enforce_policies: true,
         ignore_tests: effective_ignore_tests,
@@ -154,6 +165,8 @@ pub async fn handle_check_policies(
         force_ignore_tests: explicit_ignore_tests,
         force_ignore_mocks: explicit_ignore_mocks,
         force_include_ignored: explicit_include_ignored,
+        ignore_patterns,
+        cddmignore_path,
     };
 
     let (tx, _rx) = mpsc::channel(100);
@@ -162,7 +175,7 @@ pub async fn handle_check_policies(
     match run_scan(config, tx, cancel_flag).await {
         Ok(res) => {
             let mut eval = engine.evaluate_with_options(&res, &eval_opts);
-            match evaluate_dead_code_policy(dir, engine.config(), effective_include_ignored).await {
+            match evaluate_dead_code_policy_with_options(dir, engine.config(), &eval_opts).await {
                 Ok(dead_violations) => eval.push_violations(dead_violations),
                 Err(err) => {
                     return make_error_response(

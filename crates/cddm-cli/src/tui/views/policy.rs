@@ -252,7 +252,14 @@ fn render_suppression_rules(
         Span::raw(format!("{tests_label} | {mocks_label}")),
     ]))];
 
-    if let Ok(cddmignore) = std::fs::read_to_string(".cddmignore") {
+    let dir_ignore = app.directory.join(".cddmignore");
+    let ws_ignore = find_workspace_root(&app.directory).join(".cddmignore");
+    let cddmignore_path = if dir_ignore.exists() {
+        dir_ignore
+    } else {
+        ws_ignore
+    };
+    if let Ok(cddmignore) = std::fs::read_to_string(&cddmignore_path) {
         ignore_items.extend(
             cddmignore
                 .lines()

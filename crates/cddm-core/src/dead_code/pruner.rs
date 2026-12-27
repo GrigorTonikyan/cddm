@@ -33,6 +33,7 @@ pub async fn prune_dead_clone_clusters(
         languages: config.languages.clone(),
         ignore: config.ignore.clone(),
         include_ignored: None,
+        cddmignore_path: None,
     };
 
     let summary = run_dead_code_detection(detect_config).await?;

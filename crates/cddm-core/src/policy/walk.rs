@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use crate::suppression::PathIgnoreFilter;
 use ignore::{Walk, WalkBuilder};
 use std::path::Path;
 
@@ -31,17 +32,41 @@ pub fn policy_walker(
     respect_gitignore: bool,
     extra_ignored: &'static [&'static str],
 ) -> Walk {
+    policy_walker_with_filter(root_dir, respect_gitignore, extra_ignored, None)
+}
+
+/// Builds a policy walker that additionally enforces a unified `.cddmignore` / `--ignore` filter.
+pub fn policy_walker_with_filter(
+    root_dir: &Path,
+    respect_gitignore: bool,
+    extra_ignored: &'static [&'static str],
+    ignore_filter: Option<PathIgnoreFilter>,
+) -> Walk {
     WalkBuilder::new(root_dir)
         .hidden(false)
         .git_ignore(respect_gitignore)
         .filter_entry(move |entry| {
-            if entry.depth() == 0 || !entry.file_type().is_some_and(|ft| ft.is_dir()) {
+            if entry.depth() == 0 {
                 return true;
             }
-            entry
-                .file_name()
-                .to_str()
-                .is_none_or(|name| !is_system_ignored_dir(name) && !extra_ignored.contains(&name))
+            let is_dir = entry.file_type().is_some_and(|ft| ft.is_dir());
+            if is_dir
+                && !entry.file_name().to_str().is_none_or(|name| {
+                    !is_system_ignored_dir(name) && !extra_ignored.contains(&name)
+                })
+            {
+                return false;
+            }
+            if let Some(ref f) = ignore_filter {
+                if is_dir {
+                    if f.can_prune_dir(entry.path()) {
+                        return false;
+                    }
+                } else if f.is_ignored(entry.path(), false) {
+                    return false;
+                }
+            }
+            true
         })
         .build()
 }

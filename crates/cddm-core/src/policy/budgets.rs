@@ -2,6 +2,7 @@
 
 use super::compiled::{add_glob_pattern_lines, path_matches_glob};
 use crate::grammar::get_grammar_for_path;
+use crate::suppression::PathIgnoreFilter;
 use crate::suppression::directives::{is_mock_path, is_test_path};
 use crate::tokenizer::tokenize;
 use crate::types::{PolicyEvaluationOptions, PolicyViolation, TokenBudgetRule};
@@ -128,6 +129,11 @@ pub fn evaluate_token_budgets_with_options(
     }
 
     let mut violations = Vec::new();
+    let ignore_filter = PathIgnoreFilter::discover(
+        root_dir,
+        options.cddmignore_path.as_deref().map(Path::new),
+        &options.ignore_patterns,
+    );
 
     for budget in budgets {
         let eff_ignore_tests = options
@@ -149,6 +155,7 @@ pub fn evaluate_token_budgets_with_options(
         let respect_ignore = !eff_include_ignored;
         let mut total_tokens = 0usize;
         let mut matching_file_count = 0usize;
+        let prune_filter = ignore_filter.clone();
 
         let walker = WalkBuilder::new(root_dir)
             .hidden(false)
@@ -158,11 +165,16 @@ pub fn evaluate_token_budgets_with_options(
             .git_exclude(respect_ignore)
             .ignore(respect_ignore)
             .require_git(false)
-            .filter_entry(|entry| {
-                if entry.file_type().is_some_and(|ft| ft.is_dir())
-                    && let Some(name) = entry.file_name().to_str()
-                {
-                    return name != ".git" && name != ".cddm";
+            .filter_entry(move |entry| {
+                if entry.depth() > 0 && entry.file_type().is_some_and(|ft| ft.is_dir()) {
+                    if let Some(name) = entry.file_name().to_str()
+                        && (name == ".git" || name == ".cddm")
+                    {
+                        return false;
+                    }
+                    if prune_filter.can_prune_dir(entry.path()) {
+                        return false;
+                    }
                 }
                 true
             })
@@ -179,6 +191,9 @@ pub fn evaluate_token_budgets_with_options(
 
             let path = entry.path();
             if !path.is_file() {
+                continue;
+            }
+            if ignore_filter.is_ignored(path, false) {
                 continue;
             }
 

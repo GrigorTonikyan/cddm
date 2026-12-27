@@ -2,14 +2,15 @@
 
 use super::budgets::{CompiledTokenBudget, evaluate_token_budgets_with_options};
 use super::compiled::{CompiledBoundary, CompiledLimit, CompiledZeroDuplication};
-use super::emoji::evaluate_zero_emoji;
+use super::emoji::evaluate_zero_emoji_with_filter;
 use super::eval::evaluate_scan_policies;
-use super::forbidden_files::{CompiledForbiddenFile, evaluate_forbidden_files};
-use super::patterns::{CompiledProhibitedPattern, evaluate_prohibited_patterns};
+use super::forbidden_files::{CompiledForbiddenFile, evaluate_forbidden_files_with_filter};
+use super::patterns::{CompiledProhibitedPattern, evaluate_prohibited_patterns_with_filter};
 use super::quality_gates::{evaluate_quality_gates, validate_percentage};
-use super::route_docs::evaluate_route_docs_policies;
+use super::route_docs::evaluate_route_docs_policies_with_filter;
 use super::sync::evaluate_sync_rules;
 use crate::cache::find_workspace_root;
+use crate::suppression::PathIgnoreFilter;
 use crate::types::{
     DEFAULT_RULES_FILE, PolicyConfig, PolicyEvaluationOptions, PolicyEvaluationResult,
     RouteDocsPolicy, ScanResult, SyncRule, TokenBudgetRule,
@@ -234,16 +235,26 @@ impl PolicyEngine {
         let target_path = Path::new(target_dir_str);
 
         if target_path.exists() {
+            let ignore_filter = PathIgnoreFilter::discover(
+                target_path,
+                options.cddmignore_path.as_deref().map(Path::new),
+                &options.ignore_patterns,
+            );
+
             // 4. Prohibited pattern rules
             if !self.compiled_prohibited_patterns.is_empty() {
-                let pattern_violations =
-                    evaluate_prohibited_patterns(target_path, &self.compiled_prohibited_patterns);
+                let pattern_violations = evaluate_prohibited_patterns_with_filter(
+                    target_path,
+                    &self.compiled_prohibited_patterns,
+                    Some(&ignore_filter),
+                );
                 eval.violations.extend(pattern_violations);
             }
 
             // 5. Zero-emoji sensor
             if self.config.zero_emojis == Some(true) {
-                let emoji_violations = evaluate_zero_emoji(target_path);
+                let emoji_violations =
+                    evaluate_zero_emoji_with_filter(target_path, Some(&ignore_filter));
                 eval.violations.extend(emoji_violations);
             }
 
@@ -262,8 +273,11 @@ impl PolicyEngine {
 
             // 7. Forbidden file rules
             if !self.compiled_forbidden_files.is_empty() {
-                let forbidden_violations =
-                    evaluate_forbidden_files(target_path, &self.compiled_forbidden_files);
+                let forbidden_violations = evaluate_forbidden_files_with_filter(
+                    target_path,
+                    &self.compiled_forbidden_files,
+                    Some(&ignore_filter),
+                );
                 eval.violations.extend(forbidden_violations);
             }
 
@@ -275,8 +289,11 @@ impl PolicyEngine {
 
             // 9. Route documentation drift rules
             if !self.route_docs_policies.is_empty() {
-                let route_violations =
-                    evaluate_route_docs_policies(target_path, &self.route_docs_policies);
+                let route_violations = evaluate_route_docs_policies_with_filter(
+                    target_path,
+                    &self.route_docs_policies,
+                    Some(&ignore_filter),
+                );
                 eval.violations.extend(route_violations);
             }
         }

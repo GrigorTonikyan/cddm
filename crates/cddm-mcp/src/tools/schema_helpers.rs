@@ -264,6 +264,8 @@ pub fn dead_code_schema() -> serde_json::Value {
         "static_only": { "type": "boolean", "description": "Restrict analysis to static AST & symbols only (default: false)" },
         "report_path": { "type": "string", "description": "Path to optional coverage report file (e.g. lcov.info)" },
         "report_content": { "type": "string", "description": "Optional raw coverage report string content" },
+        mcp_tools::PARAM_IGNORE_PATTERNS: { "type": "array", "items": { "type": "string" }, "description": "Optional glob patterns to ignore (e.g. ['backup/**'])" },
+        mcp_tools::PARAM_CDDMIGNORE: { "type": "string", "description": "Optional custom path to .cddmignore suppression file" },
         "include_ignored": { "type": "boolean", "description": "Include files and directories ignored by .gitignore (default: false)" },
         mcp_tools::PARAM_FAIL_ON_FINDINGS: { "type": "boolean", "description": "Evaluate dead-code gate with max_items = 0 when true" },
         mcp_tools::PARAM_MAX_ITEMS: { "type": "integer", "description": "Maximum allowed dead code findings before gate failure" }

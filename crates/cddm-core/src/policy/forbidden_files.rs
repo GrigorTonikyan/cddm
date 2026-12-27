@@ -1,7 +1,8 @@
 #![forbid(unsafe_code)]
 
 use super::compiled::path_matches_glob;
-use super::walk::policy_walker;
+use super::walk::policy_walker_with_filter;
+use crate::suppression::PathIgnoreFilter;
 use crate::types::{ForbiddenFileRule, PolicyViolation};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use std::path::Path;
@@ -51,13 +52,22 @@ pub fn evaluate_forbidden_files(
     root_dir: &Path,
     rules: &[CompiledForbiddenFile],
 ) -> Vec<PolicyViolation> {
+    evaluate_forbidden_files_with_filter(root_dir, rules, None)
+}
+
+/// Evaluates forbidden files across all entries under `root_dir`, honoring `ignore_filter`.
+pub fn evaluate_forbidden_files_with_filter(
+    root_dir: &Path,
+    rules: &[CompiledForbiddenFile],
+    ignore_filter: Option<&PathIgnoreFilter>,
+) -> Vec<PolicyViolation> {
     if rules.is_empty() {
         return Vec::new();
     }
 
     let mut violations = Vec::new();
 
-    let walker = policy_walker(root_dir, false, &[]);
+    let walker = policy_walker_with_filter(root_dir, false, &[], ignore_filter.cloned());
 
     for entry_res in walker {
         let entry = match entry_res {
@@ -67,6 +77,11 @@ pub fn evaluate_forbidden_files(
 
         let path = entry.path();
         if path == root_dir {
+            continue;
+        }
+        if let Some(filter) = ignore_filter
+            && filter.is_ignored(path, entry.file_type().is_some_and(|ft| ft.is_dir()))
+        {
             continue;
         }
 

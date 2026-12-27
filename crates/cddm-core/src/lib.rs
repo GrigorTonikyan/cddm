@@ -74,8 +74,8 @@ pub use neural::*;
 pub use overlap::*;
 pub use policy::{
     DeadCodeGate, PolicyEngine, QualityGateThresholds, apply_dead_code_gate,
-    dead_code_gate_violation, evaluate_dead_code_policy, evaluate_quality_gates,
-    validate_percentage,
+    dead_code_gate_violation, evaluate_dead_code_policy, evaluate_dead_code_policy_with_options,
+    evaluate_quality_gates, validate_percentage,
 };
 pub use pr_comment::generate_pr_markdown_comment;
 pub use projection::*;
@@ -85,7 +85,9 @@ pub use sarif::*;
 pub use semantic_graph::*;
 pub use service::*;
 pub use simd::{compute_kgram_rolling_hashes, get_active_simd_engine};
-pub use suppression::SuppressionEngine;
+pub use suppression::{
+    PathIgnoreFilter, SuppressionEngine, compile_ignore_patterns, strip_root_prefix,
+};
 pub use telemetry::*;
 pub use timeline::collect_git_timeline;
 pub use types::*;

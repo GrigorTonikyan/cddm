@@ -2,10 +2,12 @@
 
 pub mod directives;
 pub mod engine;
+pub mod ignore_filter;
 pub mod parser;
 
 pub use directives::{is_generated_header, is_mock_path, is_test_path, parse_inline_directives};
 pub use engine::SuppressionEngine;
+pub use ignore_filter::{PathIgnoreFilter, compile_ignore_patterns, strip_root_prefix};
 pub use parser::{
     format_rules_to_raw, generate_default_cddmignore, parse_cddmignore_content, parse_clone_types,
 };

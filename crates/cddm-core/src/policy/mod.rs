@@ -22,19 +22,27 @@ pub use compiled::{
     CompiledBoundary, CompiledLimit, CompiledProhibitedPattern, CompiledZeroDuplication,
     path_matches_glob, path_matches_glob_rooted,
 };
-pub use emoji::{evaluate_zero_emoji, is_emoji_char};
+pub use emoji::{evaluate_zero_emoji, evaluate_zero_emoji_with_filter, is_emoji_char};
 pub use engine::PolicyEngine;
 pub use eval::evaluate_scan_policies;
-pub use forbidden_files::{CompiledForbiddenFile, evaluate_forbidden_files};
-pub use patterns::{CompiledProhibitedPattern as ProhibitedPattern, evaluate_prohibited_patterns};
+pub use forbidden_files::{
+    CompiledForbiddenFile, evaluate_forbidden_files, evaluate_forbidden_files_with_filter,
+};
+pub use patterns::{
+    CompiledProhibitedPattern as ProhibitedPattern, evaluate_prohibited_patterns,
+    evaluate_prohibited_patterns_with_filter,
+};
 pub use quality_gates::{
     DeadCodeGate, MAX_PERCENTAGE, QualityGateThresholds, RULE_DEAD_CODE_MAX_ITEMS,
     RULE_MAX_DUPLICATION, RULE_MIN_DRY_SCORE, RULE_TYPE_DEAD_CODE, RULE_TYPE_QUALITY_GATE,
     apply_dead_code_gate, dead_code_gate_violation, evaluate_dead_code_policy,
-    evaluate_quality_gates, validate_percentage,
+    evaluate_dead_code_policy_with_options, evaluate_quality_gates, validate_percentage,
 };
-pub use route_docs::evaluate_route_docs_policies;
+pub use route_docs::{evaluate_route_docs_policies, evaluate_route_docs_policies_with_filter};
 pub use sync::evaluate_sync_rules;
+
+#[cfg(test)]
+mod ignore_tests;
 
 #[cfg(test)]
 mod tests {

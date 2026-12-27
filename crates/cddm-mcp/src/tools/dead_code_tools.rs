@@ -24,6 +24,10 @@ pub async fn handle_detect_dead_code(id: Option<Value>, args: Option<&Value>) ->
     let include_ignored = args
         .and_then(|a| a.get("include_ignored"))
         .and_then(|b| b.as_bool());
+    let ignore_patterns =
+        crate::tools::helpers::get_string_array_param(args, mcp_tools::PARAM_IGNORE_PATTERNS);
+    let cddmignore_path =
+        crate::tools::helpers::get_string_param(args, mcp_tools::PARAM_CDDMIGNORE);
     let fail_on_findings =
         crate::tools::helpers::get_bool_param(args, mcp_tools::PARAM_FAIL_ON_FINDINGS, false);
     let max_items = crate::tools::helpers::get_usize_arg(args, mcp_tools::PARAM_MAX_ITEMS);
@@ -42,8 +46,9 @@ pub async fn handle_detect_dead_code(id: Option<Value>, args: Option<&Value>) ->
         report_path,
         report_content,
         languages: None,
-        ignore: None,
+        ignore: ignore_patterns,
         include_ignored,
+        cddmignore_path,
     };
 
     match run_dead_code_detection(config).await {

@@ -232,6 +232,10 @@ pub struct DeadCodeArgs {
     #[arg(short, long, value_delimiter = ',')]
     pub ignore: Option<Vec<String>>,
 
+    /// Custom path to .cddmignore configuration file
+    #[arg(long)]
+    pub cddmignore: Option<PathBuf>,
+
     /// Include files and directories ignored by .gitignore
     #[arg(long, default_value_t = false, alias = "no-ignore")]
     pub include_ignored: bool,
