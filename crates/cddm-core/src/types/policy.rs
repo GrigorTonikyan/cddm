@@ -361,7 +361,7 @@ pub struct PolicyConfig {
 }
 
 /// Runtime evaluation options controlling test/mock/ignored file inclusion during policy checks.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PolicyEvaluationOptions {
     /// Whether test files should be excluded when not overridden by policy rules
     pub ignore_tests: bool,
@@ -375,11 +375,22 @@ pub struct PolicyEvaluationOptions {
     pub force_ignore_mocks: Option<bool>,
     /// Explicit CLI/MCP override for .gitignore-ignored file inclusion (`Some(true)` forces inclusion)
     pub force_include_ignored: Option<bool>,
+    /// Explicit glob patterns to ignore during policy evaluation (from `--ignore`)
+    pub ignore_patterns: Vec<String>,
+    /// Optional custom path to `.cddmignore`
+    pub cddmignore_path: Option<String>,
 }
 
 impl PolicyEvaluationOptions {
     /// Constructs policy evaluation options from a `ScanConfig`.
     pub fn from_scan_config(config: &super::scan::ScanConfig) -> Self {
+        let is_default_ignores = config.ignore_patterns.len()
+            == super::scan::DEFAULT_IGNORE_PATTERNS.len()
+            && config
+                .ignore_patterns
+                .iter()
+                .zip(super::scan::DEFAULT_IGNORE_PATTERNS.iter())
+                .all(|(a, b)| a == b);
         Self {
             ignore_tests: config.ignore_tests,
             ignore_mocks: config.ignore_mocks,
@@ -387,6 +398,12 @@ impl PolicyEvaluationOptions {
             force_ignore_tests: (!config.ignore_tests).then_some(false),
             force_ignore_mocks: (!config.ignore_mocks).then_some(false),
             force_include_ignored: config.include_ignored.then_some(true),
+            ignore_patterns: if is_default_ignores {
+                Vec::new()
+            } else {
+                config.ignore_patterns.clone()
+            },
+            cddmignore_path: config.cddmignore_path.clone(),
         }
     }
 }

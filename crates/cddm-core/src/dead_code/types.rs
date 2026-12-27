@@ -220,6 +220,8 @@ pub struct DeadCodeConfig {
     pub languages: Option<Vec<String>>,
     pub ignore: Option<Vec<String>>,
     pub include_ignored: Option<bool>,
+    #[serde(default)]
+    pub cddmignore_path: Option<String>,
 }
 
 impl Default for DeadCodeConfig {
@@ -233,6 +235,7 @@ impl Default for DeadCodeConfig {
             languages: None,
             ignore: None,
             include_ignored: None,
+            cddmignore_path: None,
         }
     }
 }

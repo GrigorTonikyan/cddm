@@ -1,8 +1,9 @@
 #![forbid(unsafe_code)]
 
 use super::compiled::path_matches_glob;
-use super::walk::policy_walker;
+use super::walk::policy_walker_with_filter;
 use crate::ast::parser::{get_tree_sitter_language, parse_ast_tree};
+use crate::suppression::PathIgnoreFilter;
 use crate::types::{PolicyViolation, ProhibitedPatternRule};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use regex::Regex;
@@ -87,12 +88,21 @@ pub fn evaluate_prohibited_patterns(
     root_dir: &Path,
     patterns: &[CompiledProhibitedPattern],
 ) -> Vec<PolicyViolation> {
+    evaluate_prohibited_patterns_with_filter(root_dir, patterns, None)
+}
+
+/// Evaluates all compiled prohibited pattern rules against files under `root_dir`, honoring `ignore_filter`.
+pub fn evaluate_prohibited_patterns_with_filter(
+    root_dir: &Path,
+    patterns: &[CompiledProhibitedPattern],
+    ignore_filter: Option<&PathIgnoreFilter>,
+) -> Vec<PolicyViolation> {
     if patterns.is_empty() {
         return Vec::new();
     }
 
     let mut violations = Vec::new();
-    let walker = policy_walker(root_dir, true, &[]);
+    let walker = policy_walker_with_filter(root_dir, true, &[], ignore_filter.cloned());
 
     let mut visited_paths = HashSet::new();
 

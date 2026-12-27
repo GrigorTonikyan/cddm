@@ -190,4 +190,61 @@ severity = "info"
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("should honor .cddmignore, ignore_patterns, and custom cddmignore for forbidden_files", async () => {
+    const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+
+    const dir = mkdtempSync(join(tmpdir(), "cddm-mcp-ignore-370-"));
+    try {
+      mkdirSync(join(dir, "backup", "local-replica", "plugins", "foo"), { recursive: true });
+      writeFileSync(
+        join(dir, "backup", "local-replica", "plugins", "foo", "package-lock.json"),
+        "{}",
+      );
+      writeFileSync(join(dir, "package-lock.json"), "{}");
+
+      const rulesPath = join(dir, ".cddmrules.toml");
+      writeFileSync(
+        rulesPath,
+        `[[forbidden_files]]\nname = "banned-legacy-tooling"\npatterns = ["package-lock.json"]\nseverity = "error"\n`,
+      );
+
+      // 1. Root .cddmignore excludes backup/**
+      writeFileSync(join(dir, ".cddmignore"), "backup/**\n");
+      const cddmignoreRes = await executeTool("cddm_check_policies", {
+        directory: dir,
+        rules: rulesPath,
+        detail: "full",
+      });
+      expect(cddmignoreRes.error_count).toBe(1);
+      expect(cddmignoreRes.violations[0].file_a).toBe("package-lock.json");
+
+      // 2. Explicit ignore_patterns excludes backup/** without .cddmignore
+      rmSync(join(dir, ".cddmignore"));
+      const globRes = await executeTool("cddm_check_policies", {
+        directory: dir,
+        rules: rulesPath,
+        ignore_patterns: ["backup/**"],
+        detail: "full",
+      });
+      expect(globRes.error_count).toBe(1);
+      expect(globRes.violations[0].file_a).toBe("package-lock.json");
+
+      // 3. Custom cddmignore path excludes backup/
+      const customIgnore = join(dir, "custom.cddmignore");
+      writeFileSync(customIgnore, "backup/\n");
+      const customRes = await executeTool("cddm_check_policies", {
+        directory: dir,
+        rules: rulesPath,
+        cddmignore: customIgnore,
+        detail: "full",
+      });
+      expect(customRes.error_count).toBe(1);
+      expect(customRes.violations[0].file_a).toBe("package-lock.json");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

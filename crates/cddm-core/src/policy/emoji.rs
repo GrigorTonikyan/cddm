@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
-use super::walk::policy_walker;
+use super::walk::policy_walker_with_filter;
+use crate::suppression::PathIgnoreFilter;
 use crate::types::{PolicySeverity, PolicyViolation};
 use std::collections::HashSet;
 use std::path::Path;
@@ -69,8 +70,21 @@ const EMOJI_EXTRA_IGNORED_DIRS: &[&str] = &["test-results", "playwright-report",
 
 /// Evaluates zero-emoji policy across all repository files under `root_dir`.
 pub fn evaluate_zero_emoji(root_dir: &Path) -> Vec<PolicyViolation> {
+    evaluate_zero_emoji_with_filter(root_dir, None)
+}
+
+/// Evaluates zero-emoji policy across all repository files under `root_dir`, honoring `ignore_filter`.
+pub fn evaluate_zero_emoji_with_filter(
+    root_dir: &Path,
+    ignore_filter: Option<&PathIgnoreFilter>,
+) -> Vec<PolicyViolation> {
     let mut violations = Vec::new();
-    let walker = policy_walker(root_dir, true, EMOJI_EXTRA_IGNORED_DIRS);
+    let walker = policy_walker_with_filter(
+        root_dir,
+        true,
+        EMOJI_EXTRA_IGNORED_DIRS,
+        ignore_filter.cloned(),
+    );
 
     let mut visited_paths = HashSet::new();
 

@@ -1,17 +1,21 @@
 #![forbid(unsafe_code)]
 
 use super::directives::{is_generated_header, is_mock_path, is_test_path, parse_inline_directives};
+use super::ignore_filter::strip_root_prefix;
 use super::parser::{format_rules_to_raw, parse_cddmignore_content};
+use crate::cache::find_workspace_root;
 use crate::types::{CloneType, SignatureFilterMode, SuppressionConfig, SuppressionDirective};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Engine managing `.cddmignore` rule parsing, inline code directives, and AST-aware suppression.
 #[derive(Clone, Debug)]
 pub struct SuppressionEngine {
     /// Active suppression configuration
     config: SuppressionConfig,
+    /// Directory containing the loaded `.cddmignore` file, when loaded from disk
+    base_dir: Option<PathBuf>,
     /// Compiled gitignore matcher for ignored paths
     gitignore: Gitignore,
     /// Threshold overrides by pattern: matcher -> min_tokens
@@ -74,6 +78,7 @@ impl SuppressionEngine {
 
         Ok(Self {
             config,
+            base_dir: None,
             gitignore,
             threshold_overrides,
             type_filters,
@@ -104,6 +109,7 @@ impl SuppressionEngine {
                 ignore_generated,
                 raw_cddmignore: None,
             },
+            base_dir: None,
             gitignore: GitignoreBuilder::new("").build().unwrap(),
             threshold_overrides: Vec::new(),
             type_filters: Vec::new(),
@@ -125,7 +131,54 @@ impl SuppressionEngine {
                 file_path.display()
             )
         })?;
-        Self::from_str(&content, ignore_tests, ignore_mocks, ignore_generated)
+        let mut engine = Self::from_str(&content, ignore_tests, ignore_mocks, ignore_generated)?;
+        engine.base_dir = file_path.parent().and_then(|p| {
+            if p.as_os_str().is_empty() {
+                None
+            } else {
+                Some(p.to_path_buf())
+            }
+        });
+        Ok(engine)
+    }
+
+    /// Discovers `.cddmignore` from an explicit path, `directory`, or the nearest workspace root.
+    pub fn discover(
+        directory: &Path,
+        explicit: Option<&Path>,
+        ignore_tests: bool,
+        ignore_mocks: bool,
+        ignore_generated: bool,
+    ) -> Self {
+        if let Some(p) = explicit {
+            return Self::from_file(p, ignore_tests, ignore_mocks, ignore_generated)
+                .unwrap_or_else(|_| {
+                    Self::with_options(ignore_tests, ignore_mocks, ignore_generated)
+                });
+        }
+        let dir_ignore = directory.join(".cddmignore");
+        if dir_ignore.exists() {
+            return Self::from_file(&dir_ignore, ignore_tests, ignore_mocks, ignore_generated)
+                .unwrap_or_else(|_| {
+                    Self::with_options(ignore_tests, ignore_mocks, ignore_generated)
+                });
+        }
+        let ws_ignore = find_workspace_root(directory).join(".cddmignore");
+        if ws_ignore.exists() {
+            return Self::from_file(&ws_ignore, ignore_tests, ignore_mocks, ignore_generated)
+                .unwrap_or_else(|_| {
+                    Self::with_options(ignore_tests, ignore_mocks, ignore_generated)
+                });
+        }
+        Self::with_options(ignore_tests, ignore_mocks, ignore_generated)
+    }
+
+    /// Returns `true` if any ignore rule uses a negation prefix (`!pattern`).
+    pub fn has_negation_rules(&self) -> bool {
+        self.config
+            .rules
+            .iter()
+            .any(|r| r.rule_type == "ignore" && r.pattern.trim_start().starts_with('!'))
     }
 
     /// Parses suppression configuration from a string.
@@ -145,64 +198,91 @@ impl SuppressionEngine {
         })
     }
 
-    /// Checks if a file path is ignored by path rules, test/mock filters, or generated headers.
-    pub fn is_path_ignored(&self, path: &Path, content: Option<&str>) -> bool {
-        // 1. Check gitignore match
-        if self.gitignore.matched(path, false).is_ignore() {
-            return true;
+    fn matches_rel_path(gi: &Gitignore, rel: &str, is_dir: bool) -> bool {
+        let trimmed = rel.trim_start_matches("./").trim_start_matches('/');
+        if trimmed.is_empty() {
+            return false;
+        }
+        let candidate = Path::new(trimmed);
+        if candidate.is_absolute() {
+            return false;
+        }
+        gi.matched_path_or_any_parents(candidate, is_dir)
+            .is_ignore()
+    }
+
+    /// Returns `true` if `path` matches any `.cddmignore` path ignore rule relative to
+    /// `root_dir`, the `.cddmignore` parent directory, the normalized path, or CWD.
+    pub fn is_path_ignored_by_rules(
+        &self,
+        path: &Path,
+        root_dir: Option<&Path>,
+        is_dir: bool,
+    ) -> bool {
+        if let Some(root) = root_dir {
+            let rel = strip_root_prefix(root, path);
+            if Self::matches_rel_path(&self.gitignore, &rel, is_dir) {
+                return true;
+            }
+        }
+
+        if let Some(ref base) = self.base_dir {
+            let rel = strip_root_prefix(base, path);
+            if Self::matches_rel_path(&self.gitignore, &rel, is_dir) {
+                return true;
+            }
         }
 
         let norm_str = path.to_string_lossy().replace('\\', "/");
-        let clean_str = norm_str.trim_start_matches("./");
-        if self
-            .gitignore
-            .matched(Path::new(clean_str), false)
-            .is_ignore()
-            || self
-                .gitignore
-                .matched(Path::new(&norm_str), false)
-                .is_ignore()
-        {
+        if Self::matches_rel_path(&self.gitignore, &norm_str, is_dir) {
             return true;
         }
 
         if let Ok(cur) = std::env::current_dir() {
-            let cur_norm = cur.to_string_lossy().replace('\\', "/");
-            let cur_norm_lower = cur_norm.to_lowercase();
-            let norm_lower = norm_str.to_lowercase();
-            if norm_lower.starts_with(&cur_norm_lower) {
-                let rel = norm_str[cur_norm.len()..].trim_start_matches('/');
-                if self.gitignore.matched(Path::new(rel), false).is_ignore() {
-                    return true;
-                }
-            } else if let Ok(rel) = path.strip_prefix(&cur) {
-                let rel_str = rel.to_string_lossy().replace('\\', "/");
-                let clean_rel = rel_str.trim_start_matches("./");
-                if self
-                    .gitignore
-                    .matched(Path::new(clean_rel), false)
-                    .is_ignore()
-                    || self
-                        .gitignore
-                        .matched(Path::new(&rel_str), false)
-                        .is_ignore()
-                {
-                    return true;
-                }
+            let rel = strip_root_prefix(&cur, path);
+            if Self::matches_rel_path(&self.gitignore, &rel, is_dir) {
+                return true;
             }
         }
 
-        // 2. Check test files filter
+        // Handle Windows drive-prefix / unstripped absolute paths cleanly via suffix fallback
+        path.is_absolute() && self.gitignore.matched(path, is_dir).is_ignore()
+    }
+
+    /// Checks if a file path is ignored by path rules (relative to `root_dir`), test/mock filters,
+    /// or generated headers.
+    pub fn is_path_ignored_in_root(
+        &self,
+        root_dir: &Path,
+        path: &Path,
+        content: Option<&str>,
+    ) -> bool {
+        if self.is_path_ignored_by_rules(path, Some(root_dir), false) {
+            return true;
+        }
+        self.is_path_ignored_by_heuristics(path, content)
+    }
+
+    /// Checks if a file path is ignored by path rules, test/mock filters, or generated headers.
+    pub fn is_path_ignored(&self, path: &Path, content: Option<&str>) -> bool {
+        if self.is_path_ignored_by_rules(path, None, false) {
+            return true;
+        }
+        self.is_path_ignored_by_heuristics(path, content)
+    }
+
+    fn is_path_ignored_by_heuristics(&self, path: &Path, content: Option<&str>) -> bool {
+        // Check test files filter
         if self.config.ignore_tests && is_test_path(path) {
             return true;
         }
 
-        // 3. Check mock files filter
+        // Check mock files filter
         if self.config.ignore_mocks && is_mock_path(path) {
             return true;
         }
 
-        // 4. Check auto-generated header
+        // Check auto-generated header
         if self.config.ignore_generated
             && let Some(text) = content
             && is_generated_header(text)

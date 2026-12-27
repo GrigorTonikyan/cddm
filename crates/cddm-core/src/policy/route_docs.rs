@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use crate::suppression::PathIgnoreFilter;
 use crate::types::{PolicyViolation, RouteDocsPolicy};
 use ignore::WalkBuilder;
 use std::collections::HashSet;
@@ -10,6 +11,15 @@ use std::path::Path;
 pub fn evaluate_route_docs_policies(
     root_dir: &Path,
     policies: &[RouteDocsPolicy],
+) -> Vec<PolicyViolation> {
+    evaluate_route_docs_policies_with_filter(root_dir, policies, None)
+}
+
+/// Evaluates route documentation completeness policies, honoring `ignore_filter`.
+pub fn evaluate_route_docs_policies_with_filter(
+    root_dir: &Path,
+    policies: &[RouteDocsPolicy],
+    ignore_filter: Option<&PathIgnoreFilter>,
 ) -> Vec<PolicyViolation> {
     if policies.is_empty() {
         return Vec::new();
@@ -79,7 +89,7 @@ pub fn evaluate_route_docs_policies(
             continue;
         }
 
-        let discovered_routes = discover_routes(&routes_dir_path, policy);
+        let discovered_routes = discover_routes(&routes_dir_path, policy, ignore_filter);
 
         for (route_str, file_rel) in discovered_routes {
             if !is_route_documented(&route_str, &combined_docs) {
@@ -119,21 +129,39 @@ pub fn evaluate_route_docs_policies(
     violations
 }
 
-fn discover_routes(routes_dir_path: &Path, policy: &RouteDocsPolicy) -> Vec<(String, String)> {
+fn discover_routes(
+    routes_dir_path: &Path,
+    policy: &RouteDocsPolicy,
+    ignore_filter: Option<&PathIgnoreFilter>,
+) -> Vec<(String, String)> {
     let mut routes = Vec::new();
     let mut seen_routes = HashSet::new();
+    let filter_clone = ignore_filter.cloned();
 
     let walker = WalkBuilder::new(routes_dir_path)
         .hidden(false)
         .git_ignore(false)
-        .filter_entry(|e| {
-            if e.file_type().is_some_and(|ft| ft.is_dir())
+        .filter_entry(move |e| {
+            let is_dir = e.file_type().is_some_and(|ft| ft.is_dir());
+            if is_dir
                 && let Some(name) = e.file_name().to_str()
-            {
-                return !matches!(
+                && matches!(
                     name,
                     ".git" | "node_modules" | "target" | "dist" | ".next" | ".cache"
-                );
+                )
+            {
+                return false;
+            }
+            if let Some(ref f) = filter_clone
+                && e.depth() > 0
+            {
+                if is_dir {
+                    if f.can_prune_dir(e.path()) {
+                        return false;
+                    }
+                } else if f.is_ignored(e.path(), false) {
+                    return false;
+                }
             }
             true
         })
@@ -150,6 +178,9 @@ fn discover_routes(routes_dir_path: &Path, policy: &RouteDocsPolicy) -> Vec<(Str
         }
 
         let path = entry.path();
+        if ignore_filter.is_some_and(|f| f.is_ignored(path, false)) {
+            continue;
+        }
         let rel = match path.strip_prefix(routes_dir_path) {
             Ok(r) => r,
             Err(_) => continue,

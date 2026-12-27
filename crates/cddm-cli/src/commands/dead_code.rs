@@ -34,6 +34,7 @@ pub async fn run_dead_code_command(args: DeadCodeArgs) -> Result<(), Box<dyn Err
         languages: args.languages,
         ignore: args.ignore,
         include_ignored: Some(args.include_ignored),
+        cddmignore_path: args.cddmignore.map(|p| p.to_string_lossy().to_string()),
     };
 
     let mut summary = run_dead_code_detection(config).await?;

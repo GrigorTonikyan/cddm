@@ -75,6 +75,7 @@ pub async fn dead_code_scan_handler(
         languages: payload.languages,
         ignore: payload.ignore,
         include_ignored: payload.include_ignored,
+        cddmignore_path: None,
     };
 
     let mut summary = run_dead_code_detection(config).await.map_err(|err| {

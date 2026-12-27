@@ -25,7 +25,7 @@ export const MCP_TOOLS_CATALOG: McpToolDef[] = [
     category: "Core Scan",
     summary: "Runs full polyglot duplicate code clone detection & DRY scoring",
     keyParams:
-      "directory, min_tokens, languages, ignore_patterns, ignore_tests, ignore_mocks, ignore_signatures, min_dry_score, max_duplication_pct, detail, top_k, fields, max_bytes, file_glob, rule_id, min_severity, cluster_id",
+      "directory, min_tokens, languages, ignore_patterns, cddmignore, ignore_tests, ignore_mocks, ignore_signatures, min_dry_score, max_duplication_pct, detail, top_k, fields, max_bytes, file_glob, rule_id, min_severity, cluster_id",
   },
   {
     name: "cddm_diff_scan",
@@ -108,7 +108,7 @@ export const MCP_TOOLS_CATALOG: McpToolDef[] = [
     summary:
       "Evaluates boundary policies, prohibited patterns, token/line budgets (max_file_lines), and zero-emoji sensors",
     keyParams:
-      "directory, rules, ignore_tests, ignore_mocks, ignore_signatures, include_ignored, detail, top_k, fields, max_bytes, file_glob, rule_id, min_severity, cluster_id",
+      "directory, rules, ignore_patterns, cddmignore, ignore_tests, ignore_mocks, ignore_signatures, include_ignored, detail, top_k, fields, max_bytes, file_glob, rule_id, min_severity, cluster_id",
   },
   {
     name: "cddm_heal_refactor",
@@ -205,7 +205,7 @@ export const MCP_TOOLS_CATALOG: McpToolDef[] = [
     category: "Dead Code",
     summary: "Detects unreferenced functions, dead blocks, and orphan clones",
     keyParams:
-      "directory, min_tokens, static_only, fail_on_findings, max_items, detail, top_k, fields, max_bytes, file_glob, rule_id",
+      "directory, min_tokens, static_only, ignore_patterns, cddmignore, fail_on_findings, max_items, detail, top_k, fields, max_bytes, file_glob, rule_id",
   },
   {
     name: "cddm_prune_dead_clones",

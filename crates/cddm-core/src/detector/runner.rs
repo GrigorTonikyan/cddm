@@ -55,19 +55,8 @@ pub async fn run_scan(
     );
 
     if total_files == 0 {
-        let _ = progress_tx
-            .send(ScanProgress {
-                scan_id: scan_id.clone(),
-                phase: ScanPhase::Complete,
-                files_processed: 0,
-                total_files: 0,
-                progress: 1.0,
-                message: "No files found to scan.".to_string(),
-            })
-            .await;
-
-        return Ok(ScanResult {
-            scan_id,
+        let mut scan_result = ScanResult {
+            scan_id: scan_id.clone(),
             total_files: 0,
             total_tokens: 0,
             total_clones: 0,
@@ -80,7 +69,26 @@ pub async fn run_scan(
             language_breakdown: vec![],
             policy_violations: vec![],
             target_directory: Some(config.directory.clone()),
-        });
+        };
+
+        let policy_eval = policy_engine.evaluate_with_options(
+            &scan_result,
+            &crate::types::PolicyEvaluationOptions::from_scan_config(&config),
+        );
+        scan_result.policy_violations = policy_eval.violations;
+
+        let _ = progress_tx
+            .send(ScanProgress {
+                scan_id,
+                phase: ScanPhase::Complete,
+                files_processed: 0,
+                total_files: 0,
+                progress: 1.0,
+                message: "No files found to scan.".to_string(),
+            })
+            .await;
+
+        return Ok(scan_result);
     }
 
     // Spawn background monitor emitting smooth progress updates every 25ms

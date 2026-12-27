@@ -3,7 +3,7 @@
 use crate::cache::find_workspace_root;
 use crate::grammar::get_grammar_for_path;
 use crate::policy::PolicyEngine;
-use crate::suppression::SuppressionEngine;
+use crate::suppression::{PathIgnoreFilter, SuppressionEngine};
 use crate::types::{DEFAULT_RULES_FILE, ScanConfig};
 use ignore::WalkBuilder;
 use std::path::{Path, PathBuf};
@@ -11,45 +11,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub fn init_suppression_engine(config: &ScanConfig) -> SuppressionEngine {
-    if let Some(path_str) = &config.cddmignore_path {
-        SuppressionEngine::from_file(
-            Path::new(path_str),
-            config.ignore_tests,
-            config.ignore_mocks,
-            config.ignore_generated,
-        )
-        .unwrap_or_else(|_| SuppressionEngine::default_engine())
-    } else {
-        let dir_path = Path::new(&config.directory);
-        let root_cddmignore = dir_path.join(".cddmignore");
-        let ws_cddmignore = find_workspace_root(dir_path).join(".cddmignore");
-        let cddmignore_file = if root_cddmignore.exists() {
-            Some(root_cddmignore)
-        } else if ws_cddmignore.exists() {
-            Some(ws_cddmignore)
-        } else {
-            None
-        };
-
-        if let Some(path) = cddmignore_file {
-            SuppressionEngine::from_file(
-                &path,
-                config.ignore_tests,
-                config.ignore_mocks,
-                config.ignore_generated,
-            )
-            .unwrap_or_else(|_| SuppressionEngine::default_engine())
-        } else {
-            SuppressionEngine::new(crate::types::SuppressionConfig {
-                rules: Vec::new(),
-                ignore_tests: config.ignore_tests,
-                ignore_mocks: config.ignore_mocks,
-                ignore_generated: config.ignore_generated,
-                raw_cddmignore: None,
-            })
-            .unwrap_or_else(|_| SuppressionEngine::default_engine())
-        }
-    }
+    SuppressionEngine::discover(
+        Path::new(&config.directory),
+        config.cddmignore_path.as_deref().map(Path::new),
+        config.ignore_tests,
+        config.ignore_mocks,
+        config.ignore_generated,
+    )
 }
 
 pub fn init_policy_engine(config: &ScanConfig) -> PolicyEngine {
@@ -81,6 +49,13 @@ pub fn discover_candidate_files(
     cancel_flag: &Arc<AtomicBool>,
 ) -> Result<Vec<PathBuf>, String> {
     let respect_ignore = !config.include_ignored;
+    let dir_path = Path::new(&config.directory);
+    let ignore_filter = PathIgnoreFilter::from_suppression(
+        dir_path,
+        suppression_engine.clone(),
+        &config.ignore_patterns,
+    );
+    let prune_filter = ignore_filter.clone();
     let mut builder = WalkBuilder::new(&config.directory);
 
     builder
@@ -89,12 +64,17 @@ pub fn discover_candidate_files(
         .git_ignore(respect_ignore)
         .git_global(respect_ignore)
         .git_exclude(respect_ignore)
-        .ignore(respect_ignore);
+        .ignore(respect_ignore)
+        .filter_entry(move |entry| {
+            if entry.depth() > 0 && entry.file_type().is_some_and(|ft| ft.is_dir()) {
+                return !prune_filter.can_prune_dir(entry.path());
+            }
+            true
+        });
 
     if respect_ignore {
         builder.add_custom_ignore_filename(".gitignore");
 
-        let dir_path = Path::new(&config.directory);
         let root_ignore = dir_path.join(".gitignore");
         let ws_root = find_workspace_root(dir_path);
         let ws_ignore = ws_root.join(".gitignore");
@@ -117,18 +97,10 @@ pub fn discover_candidate_files(
             && let Some(grammar) = get_grammar_for_path(entry.path())
             && (config.languages.is_empty()
                 || config.languages.iter().any(|lang| lang == grammar.name))
+            && !ignore_filter.is_ignored(entry.path(), false)
+            && !suppression_engine.is_path_ignored_in_root(dir_path, entry.path(), None)
         {
-            let path_str = entry.path().to_string_lossy().to_string();
-            let mut ignored = false;
-            for pat in &config.ignore_patterns {
-                if path_str.contains(pat) {
-                    ignored = true;
-                    break;
-                }
-            }
-            if !ignored && !suppression_engine.is_path_ignored(entry.path(), None) {
-                files_to_process.push(entry.path().to_path_buf());
-            }
+            files_to_process.push(entry.path().to_path_buf());
         }
     }
 
@@ -305,5 +277,52 @@ mod tests {
             tests_dir_files[0].file_name().unwrap().to_string_lossy(),
             "integration.rs"
         );
+    }
+
+    #[test]
+    fn test_glob_ignore_patterns_and_rooted_cddmignore() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+
+        fs::create_dir_all(root.join("backup/local-replica/html")).unwrap();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(
+            root.join("backup/local-replica/html/theme.js"),
+            "export const dup = 1;",
+        )
+        .unwrap();
+        fs::write(root.join("src/app.js"), "export const app = 2;").unwrap();
+
+        let cancel_flag = Arc::new(AtomicBool::new(false));
+
+        // 1. CLI/config glob `--ignore "backup/**"` excludes nested files outside CWD
+        let glob_cfg = ScanConfig {
+            directory: root.to_string_lossy().to_string(),
+            ignore_patterns: vec!["backup/**".to_string()],
+            ..Default::default()
+        };
+        let glob_sup = init_suppression_engine(&glob_cfg);
+        let glob_files = discover_candidate_files(&glob_cfg, &glob_sup, &cancel_flag).unwrap();
+        assert_eq!(glob_files.len(), 1);
+        assert_eq!(glob_files[0].file_name().unwrap(), "app.js");
+
+        // 2. `.cddmignore` with `backup/**` excludes nested files in tempdirs outside CWD
+        fs::write(root.join(".cddmignore"), "backup/**\n").unwrap();
+        let cddm_cfg = ScanConfig {
+            directory: root.to_string_lossy().to_string(),
+            ignore_patterns: vec![],
+            ..Default::default()
+        };
+        let cddm_sup = init_suppression_engine(&cddm_cfg);
+        let cddm_files = discover_candidate_files(&cddm_cfg, &cddm_sup, &cancel_flag).unwrap();
+        assert_eq!(cddm_files.len(), 1);
+        assert_eq!(cddm_files[0].file_name().unwrap(), "app.js");
+
+        // 3. `.cddmignore` with `backup/` directory pattern also excludes nested files
+        fs::write(root.join(".cddmignore"), "backup/\n").unwrap();
+        let dir_sup = init_suppression_engine(&cddm_cfg);
+        let dir_files = discover_candidate_files(&cddm_cfg, &dir_sup, &cancel_flag).unwrap();
+        assert_eq!(dir_files.len(), 1);
+        assert_eq!(dir_files[0].file_name().unwrap(), "app.js");
     }
 }

@@ -3,8 +3,8 @@
 use crate::formatters::print_sarif_report;
 use crate::types::{OutputFormat, RulesAction};
 use cddm_core::{
-    PolicyEngine, PolicyEvaluationOptions, PolicySeverity, ScanConfig, evaluate_dead_code_policy,
-    run_scan,
+    PolicyEngine, PolicyEvaluationOptions, PolicySeverity, ScanConfig,
+    evaluate_dead_code_policy_with_options, run_scan,
 };
 use std::fs;
 use std::sync::{Arc, atomic::AtomicBool};
@@ -38,6 +38,8 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
         RulesAction::Check {
             directory,
             rules,
+            ignore,
+            cddmignore,
             min_tokens,
             format,
             enforce_policies,
@@ -82,10 +84,17 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
             let effective_include_ignored = force_include_ignored
                 .or(engine.config().include_ignored)
                 .unwrap_or(false);
+            let cddmignore_path = cddmignore.as_ref().map(|p| p.to_string_lossy().to_string());
 
             let mut config = ScanConfig {
                 directory: directory.to_string_lossy().to_string(),
                 min_tokens,
+                ignore_patterns: if ignore.is_empty() {
+                    ScanConfig::default().ignore_patterns
+                } else {
+                    ignore.clone()
+                },
+                cddmignore_path: cddmignore_path.clone(),
                 rules_path: rules.as_ref().map(|p| p.to_string_lossy().to_string()),
                 enforce_policies,
                 ignore_tests: effective_ignore_tests,
@@ -102,13 +111,24 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
                 config.ignore_signatures = explicit_sig;
             }
 
+            let eval_opts = PolicyEvaluationOptions {
+                ignore_tests: effective_ignore_tests,
+                ignore_mocks: effective_ignore_mocks,
+                include_ignored: effective_include_ignored,
+                force_ignore_tests,
+                force_ignore_mocks,
+                force_include_ignored,
+                ignore_patterns: ignore,
+                cddmignore_path,
+            };
+
             let (tx, _rx) = mpsc::channel(100);
             let cancel_flag = Arc::new(AtomicBool::new(false));
             let mut result = run_scan(config.clone(), tx, cancel_flag).await?;
-            let dead_violations = evaluate_dead_code_policy(
+            let dead_violations = evaluate_dead_code_policy_with_options(
                 &config.directory,
                 engine.config(),
-                effective_include_ignored,
+                &eval_opts,
             )
             .await?;
             result.policy_violations.extend(dead_violations.clone());
@@ -187,14 +207,6 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
                     }
                 }
                 OutputFormat::Json | OutputFormat::Ndjson => {
-                    let eval_opts = PolicyEvaluationOptions {
-                        ignore_tests: effective_ignore_tests,
-                        ignore_mocks: effective_ignore_mocks,
-                        include_ignored: effective_include_ignored,
-                        force_ignore_tests,
-                        force_ignore_mocks,
-                        force_include_ignored,
-                    };
                     let mut eval_res = engine.evaluate_with_options(&result, &eval_opts);
                     eval_res.push_violations(dead_violations);
                     let projected = cddm_core::project_policy_result(&eval_res, &proj_opts)
@@ -246,4 +258,41 @@ pub async fn run_rules_command(action: RulesAction) -> Result<(), Box<dyn std::e
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::types::{Cli, Commands, RulesAction};
+    use clap::Parser;
+    use std::path::PathBuf;
+
+    #[test]
+    fn test_cli_rules_check_parses_ignore_and_cddmignore() {
+        let cli = Cli::try_parse_from([
+            "cddm",
+            "rules",
+            "check",
+            ".",
+            "--ignore",
+            "backup/**",
+            "--ignore",
+            "vendor/**",
+            "--cddmignore",
+            "custom.cddmignore",
+        ])
+        .expect("parse rules check ignore flags");
+
+        match cli.command {
+            Commands::Rules { action } => match action {
+                RulesAction::Check {
+                    ignore, cddmignore, ..
+                } => {
+                    assert_eq!(ignore, vec!["backup/**", "vendor/**"]);
+                    assert_eq!(cddmignore, Some(PathBuf::from("custom.cddmignore")));
+                }
+                _ => panic!("expected RulesAction::Check"),
+            },
+            _ => panic!("expected Rules command"),
+        }
+    }
 }
