@@ -10,7 +10,8 @@ thread_local! {
 pub fn get_canonical_lang_key(extension: &str) -> Option<&'static str> {
     match extension.to_lowercase().as_str() {
         "rs" => Some("rust"),
-        "ts" | "tsx" => Some("typescript"),
+        "ts" | "mts" | "cts" => Some("typescript"),
+        "tsx" => Some("tsx"),
         "js" | "jsx" | "cjs" | "mjs" => Some("javascript"),
         "py" => Some("python"),
         "go" => Some("go"),
@@ -39,7 +40,8 @@ pub fn get_canonical_lang_key(extension: &str) -> Option<&'static str> {
 pub fn get_tree_sitter_language(extension: &str) -> Option<Language> {
     match extension.to_lowercase().as_str() {
         "rs" => Some(tree_sitter_rust::LANGUAGE.into()),
-        "ts" | "tsx" => Some(tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()),
+        "ts" | "mts" | "cts" => Some(tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()),
+        "tsx" => Some(tree_sitter_typescript::LANGUAGE_TSX.into()),
         "js" | "jsx" | "cjs" | "mjs" => Some(tree_sitter_javascript::LANGUAGE.into()),
         "py" => Some(tree_sitter_python::LANGUAGE.into()),
         "go" => Some(tree_sitter_go::LANGUAGE.into()),
@@ -345,7 +347,21 @@ mod tests {
         assert_eq!(tree1.root_node().kind(), "program");
         assert_eq!(tree2.root_node().kind(), "program");
         assert_eq!(get_canonical_lang_key("ts"), Some("typescript"));
-        assert_eq!(get_canonical_lang_key("tsx"), Some("typescript"));
+        assert_eq!(get_canonical_lang_key("tsx"), Some("tsx"));
+        assert_eq!(get_canonical_lang_key("mts"), Some("typescript"));
+        assert_eq!(get_canonical_lang_key("cts"), Some("typescript"));
         assert_eq!(get_canonical_lang_key("unknown"), None);
+    }
+
+    #[test]
+    fn test_parse_tsx_jsx_component_without_errors() {
+        let code = "export default function HomePage() { return <main><h1>Hi</h1></main>; }";
+        let tree = parse_ast_tree(code, "tsx").expect("TSX AST parsing failed");
+        assert_eq!(tree.root_node().kind(), "program");
+        assert!(
+            !tree.root_node().has_error(),
+            "Expected JSX TSX component to parse without errors, sexp: {}",
+            tree.root_node().to_sexp()
+        );
     }
 }

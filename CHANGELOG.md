@@ -5,6 +5,18 @@ All notable changes to **CDDM** (_Code De-Duplication Meister_) will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.16.9] - 2026-12-30
+
+### Bug Fixes
+
+- **dead-code**: recognize TS/JS export default and Next.js framework entrypoints (Fixes #355) (`83db486`)
+
+### Tooling & Maintenance
+
+- **deps**: update node.js to 91800df (`b08db64`)
+- **deps**: update git.gt-web-dev.com/gt-dev/playwright-runner:v1.66.1 docker digest to 1440ce7 (`8b5d45b`)
+- **ci**: retire bun-node-alpine-ci workaround and pre-#77 mirror step (Fixes #374) (`7f29ca8`)
+
 ## [4.16.8] - 2026-12-27
 
 ## [4.16.7] - 2026-12-26

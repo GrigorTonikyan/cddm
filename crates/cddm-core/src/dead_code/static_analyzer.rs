@@ -2,6 +2,10 @@
 
 use std::collections::HashMap;
 
+use super::entrypoints::{
+    ExportVisibility, FileExportBindings, classify_function_visibility,
+    collect_file_export_bindings, is_framework_entrypoint, is_standard_entrypoint_name,
+};
 use super::reachability::extractor::is_executable_statement;
 use super::types::{DeadCodeItem, DeadCodeKind};
 use crate::ast::parse_ast_tree;
@@ -15,6 +19,7 @@ struct FunctionMeta {
     line_end: usize,
     token_count: usize,
     is_public: bool,
+    visibility: ExportVisibility,
 }
 
 /// Analyze a set of source files statically to detect unreferenced functions and unreachable code blocks.
@@ -33,7 +38,8 @@ pub fn analyze_static_dead_code(
             let root = tree.root_node();
 
             // 1. Extract functions and definitions
-            extract_functions_from_node(root, source, rel_path, &mut functions);
+            let file_exports = collect_file_export_bindings(root, source);
+            extract_functions_from_node(root, source, rel_path, &file_exports, &mut functions);
 
             // 2. Index all identifier references
             extract_identifiers_from_node(root, source, &mut symbol_references);
@@ -57,7 +63,9 @@ pub fn analyze_static_dead_code(
             continue;
         }
 
-        if is_standard_entrypoint(&func.name) {
+        if is_standard_entrypoint_name(&func.name)
+            || is_framework_entrypoint(&func.name, &func.file_path, func.visibility)
+        {
             continue;
         }
 
@@ -96,6 +104,7 @@ fn extract_functions_from_node(
     node: tree_sitter::Node,
     source: &str,
     file_path: &str,
+    file_exports: &FileExportBindings,
     out: &mut Vec<FunctionMeta>,
 ) {
     let kind = node.kind();
@@ -115,7 +124,7 @@ fn extract_functions_from_node(
         let byte_range = node.byte_range();
         let snippet = &source[byte_range.clone()];
         let token_count = snippet.split_whitespace().count();
-        let is_public = is_node_public(node, source);
+        let visibility = classify_function_visibility(node, source, &name, file_path, file_exports);
 
         out.push(FunctionMeta {
             name,
@@ -123,13 +132,14 @@ fn extract_functions_from_node(
             line_start,
             line_end,
             token_count,
-            is_public,
+            is_public: visibility.is_exported,
+            visibility,
         });
     }
 
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
-        extract_functions_from_node(child, source, file_path, out);
+        extract_functions_from_node(child, source, file_path, file_exports, out);
     }
 }
 
@@ -147,20 +157,6 @@ pub(crate) fn get_function_name(node: tree_sitter::Node, source: &str) -> Option
     }
 
     None
-}
-
-pub(crate) fn is_node_public(node: tree_sitter::Node, source: &str) -> bool {
-    if let Some(vis) = node.child_by_field_name("visibility") {
-        return source[vis.byte_range()].contains("pub");
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        let text = &source[child.byte_range()];
-        if text == "pub" || text == "export" || text == "public" {
-            return true;
-        }
-    }
-    false
 }
 
 fn extract_identifiers_from_node(
@@ -287,24 +283,6 @@ fn is_terminal_statement(node: tree_sitter::Node, source: &str) -> bool {
     false
 }
 
-fn is_standard_entrypoint(name: &str) -> bool {
-    matches!(
-        name,
-        "main"
-            | "init"
-            | "setup"
-            | "teardown"
-            | "test"
-            | "new"
-            | "default"
-            | "run"
-            | "execute"
-            | "handler"
-            | "start"
-    ) || name.starts_with("test_")
-        || name.ends_with("_test")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -374,6 +352,44 @@ function getPath(dir: string, name: string): string | null {
             unreach.is_empty(),
             "Expected zero unreachable blocks for clean TS control flow, found: {:?}",
             unreach
+        );
+    }
+
+    #[test]
+    fn test_nextjs_export_default_and_config_hooks_skipped() {
+        let files = vec![
+            (
+                "app/page.tsx".to_string(),
+                "tsx".to_string(),
+                "export default function HomePage() {\n  return <main><h1>Welcome</h1></main>;\n}\n\
+                 function unusedInternalHelper(x: number): number {\n  return x * 2 + 10;\n}\n"
+                    .to_string(),
+            ),
+            (
+                "next.config.ts".to_string(),
+                "ts".to_string(),
+                "const nextConfig = {\n  async redirects() {\n    return [{ source: '/old', destination: '/new', permanent: true }];\n  },\n};\n\
+                 export default nextConfig;\n"
+                    .to_string(),
+            ),
+        ];
+
+        let items = analyze_static_dead_code(&files, 2);
+        let dead_names: Vec<&str> = items.iter().map(|i| i.symbol_name.as_str()).collect();
+        assert!(
+            !dead_names.contains(&"HomePage"),
+            "HomePage should not be flagged: {:?}",
+            dead_names
+        );
+        assert!(
+            !dead_names.contains(&"redirects"),
+            "redirects should not be flagged: {:?}",
+            dead_names
+        );
+        assert!(
+            dead_names.contains(&"unusedInternalHelper"),
+            "unusedInternalHelper should still be flagged: {:?}",
+            dead_names
         );
     }
 }

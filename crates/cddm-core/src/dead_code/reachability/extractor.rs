@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 
 use super::graph::{PackageFunctionMeta, SymbolCallSite};
+use crate::dead_code::entrypoints::{
+    FileExportBindings, classify_function_visibility, collect_file_export_bindings,
+};
 use crate::dead_code::types::{DeadCodeItem, DeadCodeKind};
 use std::collections::{HashMap, HashSet};
 
@@ -9,6 +12,18 @@ pub fn extract_package_functions(
     source: &str,
     file_path: &str,
     package_name: &str,
+    out: &mut Vec<PackageFunctionMeta>,
+) {
+    let file_exports = collect_file_export_bindings(node, source);
+    extract_package_functions_rec(node, source, file_path, package_name, &file_exports, out);
+}
+
+fn extract_package_functions_rec(
+    node: tree_sitter::Node,
+    source: &str,
+    file_path: &str,
+    package_name: &str,
+    file_exports: &FileExportBindings,
     out: &mut Vec<PackageFunctionMeta>,
 ) {
     let kind = node.kind();
@@ -30,7 +45,7 @@ pub fn extract_package_functions(
         let byte_range = node.byte_range();
         let snippet = &source[byte_range];
         let token_count = snippet.split_whitespace().count();
-        let is_exported = crate::dead_code::static_analyzer::is_node_public(node, source);
+        let visibility = classify_function_visibility(node, source, &name, file_path, file_exports);
 
         out.push(PackageFunctionMeta {
             name,
@@ -39,13 +54,14 @@ pub fn extract_package_functions(
             line_start,
             line_end,
             token_count,
-            is_exported,
+            is_exported: visibility.is_exported,
+            visibility,
         });
     }
 
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
-        extract_package_functions(child, source, file_path, package_name, out);
+        extract_package_functions_rec(child, source, file_path, package_name, file_exports, out);
     }
 }
 
