@@ -140,4 +140,42 @@ describe("MCP Tool: cddm_detect_dead_code", () => {
       rmSync(tmpDir, { recursive: true, force: true });
     }
   }, 30000);
+
+  it("should not report Next.js export default and config hooks as dead code (Issue #355)", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "cddm-mcp-issue-355-"));
+    try {
+      mkdirSync(join(tmpDir, "app"), { recursive: true });
+      await Bun.write(
+        join(tmpDir, "app", "page.tsx"),
+        "export default function HomePage() {\n  return <main><h1>Home</h1></main>;\n}\n",
+      );
+      await Bun.write(
+        join(tmpDir, "app", "layout.tsx"),
+        "export default function RootLayout({ children }: { children: unknown }) {\n  return <html><body>{children}</body></html>;\n}\n",
+      );
+      await Bun.write(
+        join(tmpDir, "app", "robots.ts"),
+        "export default function robots() {\n  return { rules: { userAgent: '*', allow: '/' } };\n}\n",
+      );
+      await Bun.write(
+        join(tmpDir, "next.config.ts"),
+        "const nextConfig = {\n  async redirects() {\n    return [{ source: '/a', destination: '/b', permanent: true }];\n  },\n};\nexport default nextConfig;\n",
+      );
+
+      const res = await executeTool("cddm_detect_dead_code", {
+        directory: tmpDir,
+        min_tokens: 5,
+        static_only: true,
+        detail: "full",
+        fail_on_findings: true,
+        max_items: 0,
+      });
+
+      expect(res.total_dead_items).toBe(0);
+      expect(res.gate).toBeDefined();
+      expect(res.gate.passed).toBe(true);
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }, 30000);
 });

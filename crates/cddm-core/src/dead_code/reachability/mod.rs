@@ -8,6 +8,7 @@ mod tests;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use super::entrypoints::{is_framework_entrypoint, is_standard_entrypoint_name};
 use super::types::{
     CrossPackageReachabilitySummary, DeadCodeItem, DeadCodeKind, ReachabilityStatus,
     SymbolReachability,
@@ -104,9 +105,12 @@ pub fn trace_cross_package_reachability(
     let mut total_cross_pkg_calls = 0;
 
     for func in &functions {
-        if is_standard_entrypoint(&func.name) {
+        if is_standard_entrypoint_name(&func.name) {
             continue;
         }
+
+        let is_framework_entry =
+            is_framework_entrypoint(&func.name, &func.file_path, func.visibility);
 
         let total_refs = symbol_total_counts.get(&func.name).copied().unwrap_or(0);
         let referencing_pkgs = symbol_pkg_refs.get(&func.name).cloned().unwrap_or_default();
@@ -137,7 +141,7 @@ pub fn trace_cross_package_reachability(
         let status = if is_cross_package_called {
             live_cross_pkg_count += 1;
             ReachabilityStatus::LiveCrossPackage
-        } else if total_refs > 1 || referencing_files.len() > 1 {
+        } else if is_framework_entry || total_refs > 1 || referencing_files.len() > 1 {
             live_internal_count += 1;
             ReachabilityStatus::LiveInternal
         } else if func.is_exported {
@@ -215,22 +219,4 @@ pub fn trace_cross_package_reachability(
     };
 
     (dead_items, summary)
-}
-
-fn is_standard_entrypoint(name: &str) -> bool {
-    matches!(
-        name,
-        "main"
-            | "default"
-            | "init"
-            | "setup"
-            | "run"
-            | "render"
-            | "App"
-            | "Root"
-            | "handle"
-            | "handler"
-            | "new"
-            | "default_config"
-    )
 }

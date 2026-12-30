@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use crate::dead_code::entrypoints::ExportVisibility;
 use crate::monorepo::MonorepoWorkspace;
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -13,6 +14,7 @@ pub struct PackageFunctionMeta {
     pub line_end: usize,
     pub token_count: usize,
     pub is_exported: bool,
+    pub visibility: ExportVisibility,
 }
 
 /// Discovered reference/call-site occurrence.
