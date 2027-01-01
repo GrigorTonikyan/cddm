@@ -23,7 +23,6 @@ jobs:
         uses: self:gt-dev/actions/setup-toolchains@v1
         with:
           bun: "true"
-          node: "true"
 
       - name: Validate Supply-Chain & Renovate Configuration
         run: |
