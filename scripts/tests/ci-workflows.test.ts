@@ -42,11 +42,28 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(renovateYaml).toContain("bunx renovate");
     expect(renovateYaml).not.toContain("npx");
     expect(renovateYaml).toContain("secrets.GH_MIRROR_TOKEN");
+    expect(renovateYaml).not.toContain('node: "true"');
 
     const renovateJson = readRepoFile("renovate.json");
     expect(renovateJson).toContain('"semanticCommitType": "chore"');
     expect(renovateJson).toContain('"@cddm/linux-x64"');
     expect(renovateJson).toContain('"@cddm/win32-x64"');
+    expect(renovateJson).toContain('"/^self:/"');
+    const parsedRenovate = JSON.parse(renovateJson) as {
+      packageRules?: Array<{
+        matchManagers?: string[];
+        matchPackageNames?: string[];
+        enabled?: boolean;
+      }>;
+    };
+    expect(
+      parsedRenovate.packageRules?.some(
+        (rule) =>
+          rule.matchManagers?.includes("github-actions") &&
+          rule.matchPackageNames?.includes("/^self:/") &&
+          rule.enabled === false,
+      ),
+    ).toBeTrue();
   });
 
   it("hardens release.yaml without setup-buildx-action or hardcoded host fallbacks", () => {
@@ -76,10 +93,14 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(releaseYaml).toContain("build-webui:");
     expect(releaseYaml).toContain("force-unsafe-io");
     expect(releaseYaml).toContain("~/.cache/cargo-xwin");
+    expect(releaseYaml).not.toContain('node: "true"');
 
     const ghReleaseYml = readRepoFile(".github/workflows/release.yml");
     expect(ghReleaseYml).toContain("id-token: write");
     expect(ghReleaseYml).toContain("scripts/publish-npm.ts --registry npmjs --provenance");
+    expect(ghReleaseYml).toContain(
+      "rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6",
+    );
   });
 
   it("pins Dockerfile base images to sha256 digests and includes .dockerignore", () => {

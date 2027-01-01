@@ -42,6 +42,12 @@
       "matchManagers": ["npm"],
       "matchPackageNames": ["@cddm/linux-x64", "@cddm/win32-x64"],
       "enabled": false
+    },
+    {
+      "description": "Skip external GitHub lookups for local Gitea self: actions",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["/^self:/"],
+      "enabled": false
     }
   ]
 }

@@ -5,6 +5,12 @@ All notable changes to **CDDM** (_Code De-Duplication Meister_) will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.16.12] - 2027-01-01
+
+### Bug Fixes
+
+- **ci**: eliminate Renovate lookup failures and invalid setup-toolchains inputs (Fixes #384) (`d0c42ec`)
+
 ## [4.16.11] - 2027-01-01
 
 ### Bug Fixes
