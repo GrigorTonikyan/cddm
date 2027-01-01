@@ -3,6 +3,7 @@
   "description": "CDDM Automated Dependency & Digest Pinning Configuration (Gitea SSoT)",
   "extends": [
     "config:recommended",
+    ":semanticCommitTypeAll(chore)",
     "helpers:pinGitHubActionDigests",
     ":dependencyDashboard",
     "group:vitePlus"
@@ -26,9 +27,17 @@
       "pinDigests": true
     },
     {
-      "description": "Group Rust Cargo patch and minor updates",
+      "description": "Group non-breaking Rust Cargo patch and >=1.x minor updates",
       "matchManagers": ["cargo"],
       "matchUpdateTypes": ["minor", "patch"],
+      "matchCurrentVersion": "!/^0\\./",
+      "groupName": "rust-cargo-dependencies"
+    },
+    {
+      "description": "Group Rust Cargo 0.x patch-only updates safely",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["patch"],
+      "matchCurrentVersion": "/^0\\./",
       "groupName": "rust-cargo-dependencies"
     },
     {

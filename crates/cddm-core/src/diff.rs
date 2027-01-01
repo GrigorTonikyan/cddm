@@ -80,7 +80,7 @@ pub fn get_changed_files_between_refs(
     let _ = diff_platform.for_each_to_obtain_tree(&target_tree, |change| {
         let path = change.location().to_string();
         changed_files.insert(normalize_path_str(&path));
-        Ok::<_, std::convert::Infallible>(gix::object::tree::diff::Action::Continue(()))
+        Ok::<_, gix::Error>(gix::object::tree::diff::Action::Continue(()))
     });
 
     Ok(changed_files)
