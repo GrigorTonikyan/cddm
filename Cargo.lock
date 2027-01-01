@@ -372,7 +372,7 @@ dependencies = [
 
 [[package]]
 name = "cddm-cli"
-version = "4.16.14"
+version = "4.16.15"
 dependencies = [
  "async-trait",
  "axum",
@@ -404,7 +404,7 @@ dependencies = [
 
 [[package]]
 name = "cddm-core"
-version = "4.16.14"
+version = "4.16.15"
 dependencies = [
  "async-trait",
  "blake3",
@@ -460,7 +460,7 @@ dependencies = [
 
 [[package]]
 name = "cddm-lsp"
-version = "4.16.14"
+version = "4.16.15"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -476,7 +476,7 @@ dependencies = [
 
 [[package]]
 name = "cddm-mcp"
-version = "4.16.14"
+version = "4.16.15"
 dependencies = [
  "async-trait",
  "cddm-core",

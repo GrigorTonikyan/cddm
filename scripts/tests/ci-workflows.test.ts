@@ -131,6 +131,24 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(ghReleaseYml).toContain(
       "rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6",
     );
+    expect(ghReleaseYml).toContain('node-version: "26"');
+    expect(ghReleaseYml).not.toContain('node-version: "22"');
+
+    const rootPkg = JSON.parse(readRepoFile("package.json")) as {
+      devEngines?: { packageManager?: { version?: string } };
+    };
+    const webuiPkg = JSON.parse(readRepoFile("webui/package.json")) as {
+      devEngines?: { packageManager?: { version?: string } };
+    };
+    const e2ePkg = JSON.parse(readRepoFile("tests/e2e/package.json")) as {
+      devEngines?: { packageManager?: { version?: string } };
+    };
+    expect(webuiPkg.devEngines?.packageManager?.version).toBe(
+      rootPkg.devEngines?.packageManager?.version,
+    );
+    expect(e2ePkg.devEngines?.packageManager?.version).toBe(
+      rootPkg.devEngines?.packageManager?.version,
+    );
   });
 
   it("pins Dockerfile base images to sha256 digests and includes .dockerignore", () => {
