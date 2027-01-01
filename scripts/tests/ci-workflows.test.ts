@@ -39,10 +39,18 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(existsSync(join(ROOT, ".gitea/workflows/renovate.yaml"))).toBeTrue();
     const renovateYaml = readRepoFile(".gitea/workflows/renovate.yaml");
     expect(renovateYaml).toContain("schedule:");
-    expect(renovateYaml).toContain("bunx renovate");
+    expect(renovateYaml).toContain("bun scripts/run-renovate.ts");
+    expect(renovateYaml).toContain('rust: "true"');
+    expect(renovateYaml).toContain('rust-toolchain: "nightly"');
+    expect(renovateYaml).toContain("REGISTRY_TOKEN:");
     expect(renovateYaml).not.toContain("npx");
     expect(renovateYaml).toContain("secrets.GH_MIRROR_TOKEN");
     expect(renovateYaml).not.toContain('node: "true"');
+
+    expect(existsSync(join(ROOT, "scripts/run-renovate.ts"))).toBeTrue();
+    const runRenovateSrc = readRepoFile("scripts/run-renovate.ts");
+    expect(runRenovateSrc).toContain("RENOVATE_HOST_RULES");
+    expect(runRenovateSrc).toContain('"bunx", "renovate"');
 
     const renovateJson = readRepoFile("renovate.json");
     expect(renovateJson).toContain('"semanticCommitType": "chore"');

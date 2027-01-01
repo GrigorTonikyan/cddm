@@ -5,6 +5,12 @@ All notable changes to **CDDM** (_Code De-Duplication Meister_) will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.16.13] - 2027-01-01
+
+### Bug Fixes
+
+- **ci**: resolve Renovate Docker registry auth and Cargo.lock update warnings (Fixes #388) (`c21105d`)
+
 ## [4.16.12] - 2027-01-01
 
 ### Bug Fixes
