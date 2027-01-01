@@ -109,6 +109,9 @@ describe("CI/CD & Container Governance Invariants", () => {
 
     const releaseYaml = readRepoFile(".gitea/workflows/release.yaml");
     expect(releaseYaml).toContain("needs: [build-binaries]");
+    expect(releaseYaml).toMatch(
+      /publish-container:[\s\S]*?needs:\s*\[build-binaries\][\s\S]*?runs-on:\s*ubuntu-latest-12-cores/,
+    );
     expect(releaseYaml).toContain("name: cddm-linux-amd64-archive");
     expect(releaseYaml).toContain("context: ./dist-container");
     expect(releaseYaml).toContain("file: ./Dockerfile.release");
