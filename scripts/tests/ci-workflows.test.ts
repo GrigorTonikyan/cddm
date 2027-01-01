@@ -96,5 +96,21 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(dockerfile).toContain("--mount=type=cache");
     expect(dockerfile).toContain("force-unsafe-io");
     expect(dockerfile).toContain("HEALTHCHECK");
+
+    expect(existsSync(join(ROOT, "Dockerfile.release"))).toBeTrue();
+    const dockerfileRelease = readRepoFile("Dockerfile.release");
+    expect(dockerfileRelease.startsWith("# syntax=docker/dockerfile:1")).toBeTrue();
+    expect(dockerfileRelease).not.toMatch(/^FROM\s+[^\s]+:latest/m);
+    expect(dockerfileRelease).toContain("@sha256:");
+    expect(dockerfileRelease).toContain("--mount=type=cache");
+    expect(dockerfileRelease).toContain("force-unsafe-io");
+    expect(dockerfileRelease).toContain("HEALTHCHECK");
+    expect(dockerfileRelease).toContain("/usr/local/bin/cddm --version");
+
+    const releaseYaml = readRepoFile(".gitea/workflows/release.yaml");
+    expect(releaseYaml).toContain("needs: [build-binaries]");
+    expect(releaseYaml).toContain("name: cddm-linux-amd64-archive");
+    expect(releaseYaml).toContain("context: ./dist-container");
+    expect(releaseYaml).toContain("file: ./Dockerfile.release");
   });
 });

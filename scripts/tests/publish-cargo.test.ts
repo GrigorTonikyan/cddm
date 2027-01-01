@@ -6,6 +6,7 @@ import {
   formatCargoAuthToken,
   getSparseIndexCratePath,
   injectWorkspaceDependencyRegistry,
+  isTransientCargoPublishError,
   parseArgs,
   parseSparseIndexVersions,
   runCargoPublishPipeline,
@@ -80,6 +81,7 @@ describe("Gitea Cargo Registry & crates.io Publisher", () => {
     expect(giteaEnv.CARGO_REGISTRIES_MY_GITEA_INDEX).toBe(
       "sparse+https://git.gt-web-dev.com/api/packages/gt-dev/cargo/",
     );
+    expect(giteaEnv.CARGO_REGISTRIES_MY_GITEA_CREDENTIAL_PROVIDER).toBe("cargo:token");
     expect(giteaEnv.CARGO_REGISTRIES_MY_GITEA_TOKEN).toBe("Bearer secret-pat");
 
     const cratesIoEnv = buildCargoPublishEnv(
@@ -93,6 +95,7 @@ describe("Gitea Cargo Registry & crates.io Publisher", () => {
     );
     expect(cratesIoEnv.CARGO_REGISTRY_TOKEN).toBe("oidc-temp-token");
     expect(cratesIoEnv.CARGO_REGISTRIES_CRATES_IO_INDEX).toBeUndefined();
+    expect(cratesIoEnv.CARGO_REGISTRIES_CRATES_IO_CREDENTIAL_PROVIDER).toBeUndefined();
     expect(cratesIoEnv.CARGO_REGISTRIES_CRATES_IO_TOKEN).toBeUndefined();
   });
 
@@ -166,5 +169,120 @@ describe("Gitea Cargo Registry & crates.io Publisher", () => {
       { crateName: "cddm-core", status: "dry-run" },
       { crateName: "cddm-cli", status: "dry-run" },
     ]);
+  });
+
+  it("should classify transient vs permanent cargo publish errors accurately", () => {
+    expect(isTransientCargoPublishError("failed to get a 200 OK response, got 401")).toBe(true);
+    expect(isTransientCargoPublishError("503 Service Unavailable")).toBe(true);
+    expect(
+      isTransientCargoPublishError(
+        "[28] Timeout was reached (Operation too slow. Less than 10 bytes/sec)",
+      ),
+    ).toBe(true);
+    expect(isTransientCargoPublishError("pq: sorry, too many clients already (53300)")).toBe(true);
+
+    expect(isTransientCargoPublishError("crate version already exists")).toBe(false);
+    expect(
+      isTransientCargoPublishError(
+        "authenticated registries require a credential-provider to be configured",
+      ),
+    ).toBe(false);
+    expect(isTransientCargoPublishError("error[E0308]: mismatched types")).toBe(false);
+  });
+
+  it("should retry transient failures with exponential backoff and succeed", async () => {
+    let calls = 0;
+    const sleeps: number[] = [];
+    const results = await runCargoPublishPipeline({
+      host: "git.example.com",
+      owner: "myorg",
+      registry: "gitea",
+      version: "4.16.10",
+      token: "test-token",
+      workspaceRoot: process.cwd(),
+      crates: ["cddm-cli"],
+      dryRun: false,
+      noVerify: false,
+      pollAttempts: 1,
+      pollIntervalMs: 1,
+      publishMaxAttempts: 3,
+      publishRetryBaseMs: 100,
+      checkPublishedFn: async () => false,
+      sleepFn: async (ms) => {
+        sleeps.push(ms);
+      },
+      spawnCargoPublish: () => {
+        calls += 1;
+        if (calls === 1) {
+          return { exitCode: 101, output: "[28] Timeout was reached" };
+        }
+        return { exitCode: 0, output: "Published cddm-cli v4.16.10" };
+      },
+    });
+
+    expect(calls).toBe(2);
+    expect(sleeps).toEqual([100]);
+    expect(results).toEqual([{ crateName: "cddm-cli", status: "published" }]);
+  });
+
+  it("should fail fast on permanent errors and throw after exhausting retries", async () => {
+    let permanentCalls = 0;
+    await expect(
+      runCargoPublishPipeline({
+        host: "git.example.com",
+        owner: "myorg",
+        registry: "gitea",
+        version: "4.16.10",
+        token: "test-token",
+        workspaceRoot: process.cwd(),
+        crates: ["cddm-cli"],
+        dryRun: false,
+        noVerify: false,
+        pollAttempts: 1,
+        pollIntervalMs: 1,
+        publishMaxAttempts: 3,
+        publishRetryBaseMs: 50,
+        checkPublishedFn: async () => false,
+        sleepFn: async () => {},
+        spawnCargoPublish: () => {
+          permanentCalls += 1;
+          return {
+            exitCode: 101,
+            output: "authenticated registries require a credential-provider to be configured",
+          };
+        },
+      }),
+    ).rejects.toThrow("cargo publish failed for cddm-cli v4.16.10");
+    expect(permanentCalls).toBe(1);
+
+    let transientCalls = 0;
+    const sleeps: number[] = [];
+    await expect(
+      runCargoPublishPipeline({
+        host: "git.example.com",
+        owner: "myorg",
+        registry: "gitea",
+        version: "4.16.10",
+        token: "test-token",
+        workspaceRoot: process.cwd(),
+        crates: ["cddm-cli"],
+        dryRun: false,
+        noVerify: false,
+        pollAttempts: 1,
+        pollIntervalMs: 1,
+        publishMaxAttempts: 3,
+        publishRetryBaseMs: 50,
+        checkPublishedFn: async () => false,
+        sleepFn: async (ms) => {
+          sleeps.push(ms);
+        },
+        spawnCargoPublish: () => {
+          transientCalls += 1;
+          return { exitCode: 101, output: "failed to get a 200 OK response, got 503" };
+        },
+      }),
+    ).rejects.toThrow("cargo publish failed for cddm-cli v4.16.10");
+    expect(transientCalls).toBe(3);
+    expect(sleeps).toEqual([50, 100]);
   });
 });
