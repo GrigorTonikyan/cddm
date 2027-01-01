@@ -6,7 +6,8 @@ use cddm_core::simd::avx512::{compute_kgram_rolling_hashes_avx512, fast_mod_m61_
 use cddm_core::simd::scalar::compute_kgram_rolling_hashes_scalar;
 use cddm_core::simd::{compute_kgram_rolling_hashes, compute_kgram_rolling_hashes_avx2};
 use cddm_core::types::{LineSpan, NormalizedToken, ScanConfig};
-use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
+use std::hint::black_box;
 use std::io::Write;
 use tempfile::NamedTempFile;
 

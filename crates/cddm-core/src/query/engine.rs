@@ -134,7 +134,7 @@ impl IncrementalQueryEngine {
         let summary = CachedAstSummary {
             extension: extension.to_string(),
             root_kind: root.kind().to_string(),
-            child_count: root.child_count(),
+            child_count: root.child_count() as usize,
             content_hash,
         };
 
@@ -165,7 +165,7 @@ impl IncrementalQueryEngine {
         let summary = CachedAstSummary {
             extension: extension.to_string(),
             root_kind: root.kind().to_string(),
-            child_count: root.child_count(),
+            child_count: root.child_count() as usize,
             content_hash,
         };
 

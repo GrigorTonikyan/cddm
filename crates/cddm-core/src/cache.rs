@@ -1,6 +1,6 @@
 use crate::fingerprint::Fingerprint;
 use crate::types::{LineSpan, ScanResult};
-use redb::{Database, DatabaseError, ReadableDatabase, TableDefinition};
+use redb::{Database, DatabaseError, ReadableDatabase, ReadableTable, TableDefinition};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;

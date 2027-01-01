@@ -159,6 +159,6 @@
     "onView:cddm.sidebarView"
   ],
   "engines": {
-    "vscode": "^1.96.0"
+    "vscode": "^1.151.1"
   }
 }

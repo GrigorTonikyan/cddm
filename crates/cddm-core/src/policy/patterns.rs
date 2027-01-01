@@ -146,7 +146,7 @@ pub fn evaluate_prohibited_patterns_with_filter(
                     let mut matches = cursor.matches(&query, tree.root_node(), content.as_bytes());
 
                     while let Some(m) = matches.next() {
-                        for capture in m.captures {
+                        for capture in m.captures() {
                             let node = capture.node;
                             let start_line = node.start_position().row + 1;
                             let end_line = node.end_position().row + 1;

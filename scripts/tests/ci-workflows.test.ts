@@ -53,6 +53,7 @@ describe("CI/CD & Container Governance Invariants", () => {
     expect(runRenovateSrc).toContain('"bunx", "renovate"');
 
     const renovateJson = readRepoFile("renovate.json");
+    expect(renovateJson).toContain('":semanticCommitTypeAll(chore)"');
     expect(renovateJson).toContain('"semanticCommitType": "chore"');
     expect(renovateJson).toContain('"@cddm/linux-x64"');
     expect(renovateJson).toContain('"@cddm/win32-x64"');
@@ -61,6 +62,9 @@ describe("CI/CD & Container Governance Invariants", () => {
       packageRules?: Array<{
         matchManagers?: string[];
         matchPackageNames?: string[];
+        matchUpdateTypes?: string[];
+        matchCurrentVersion?: string;
+        groupName?: string;
         enabled?: boolean;
       }>;
     };
@@ -70,6 +74,24 @@ describe("CI/CD & Container Governance Invariants", () => {
           rule.matchManagers?.includes("github-actions") &&
           rule.matchPackageNames?.includes("/^self:/") &&
           rule.enabled === false,
+      ),
+    ).toBeTrue();
+    expect(
+      parsedRenovate.packageRules?.some(
+        (rule) =>
+          rule.matchManagers?.includes("cargo") &&
+          rule.matchCurrentVersion === "!/^0\\./" &&
+          rule.groupName === "rust-cargo-dependencies",
+      ),
+    ).toBeTrue();
+    expect(
+      parsedRenovate.packageRules?.some(
+        (rule) =>
+          rule.matchManagers?.includes("cargo") &&
+          rule.matchCurrentVersion === "/^0\\./" &&
+          rule.matchUpdateTypes?.includes("patch") &&
+          !rule.matchUpdateTypes?.includes("minor") &&
+          rule.groupName === "rust-cargo-dependencies",
       ),
     ).toBeTrue();
   });
