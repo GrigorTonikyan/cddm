@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+# Release-only packaging Dockerfile for CDDM.
+# Reuses prebuilt Linux release binaries from the release workflow artifact
+# (Single-Build Artifact Reuse) instead of recompiling Rust/WebUI.
+# For standalone local builds from source, use ./Dockerfile.
+
+ARG RUNTIME_IMAGE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+
+FROM ${RUNTIME_IMAGE} AS runtime
+LABEL org.opencontainers.image.title="CDDM" \
+      org.opencontainers.image.description="Polyglot Code De-Duplication Meister & Architectural Governance Engine" \
+      org.opencontainers.image.vendor="gt-dev" \
+      org.opencontainers.image.source="https://git.gt-web-dev.com/gt-dev/cddm"
+
+RUN --mount=type=cache,id=cddm-apt-runtime,target=/var/cache/apt,sharing=locked \
+    echo "force-unsafe-io" > /etc/dpkg/dpkg.cfg.d/force-unsafe-io && \
+    apt-get update -qq && \
+    apt-get install -y --no-install-recommends \
+      ca-certificates \
+      git \
+      curl && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN groupadd --system --gid 1001 cddm && \
+    useradd --system --uid 1001 --gid cddm --create-home --shell /bin/bash cddm
+
+COPY --chmod=0755 cddm /usr/local/bin/cddm
+COPY --chmod=0755 cddm-mcp /usr/local/bin/cddm-mcp
+COPY --chmod=0755 cddm-lsp /usr/local/bin/cddm-lsp
+
+RUN /usr/local/bin/cddm --version && \
+    /usr/local/bin/cddm-mcp --version && \
+    /usr/local/bin/cddm-lsp --version
+
+USER cddm
+WORKDIR /workspace
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["curl", "-fsS", "http://127.0.0.1:8080/api/health"]
+
+ENTRYPOINT ["/usr/local/bin/cddm"]
+CMD ["serve", "--port", "8080", "--host", "0.0.0.0"]

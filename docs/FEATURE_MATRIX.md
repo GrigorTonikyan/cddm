@@ -1,7 +1,7 @@
 # CDDM — Exhaustive Feature Matrix & Test Verification Record
 
 > Every feature variant maps to a real test with actual file paths and empirically verified results.
-> Last verified: 2026-08-27 | Rust: 487 #[test] units | WebUI: 342 tests across 79 suites | Scripts & MCP: 283 tests across 69 suites | CI Workflows: PASS
+> Last verified: 2026-08-27 | Rust: 487 #[test] units | WebUI: 342 tests across 79 suites | Scripts & MCP: 286 tests across 69 suites | CI Workflows: PASS
 
 ---
 
@@ -444,7 +444,7 @@
 
 ---
 
-## 3. Repository Scripts & MCP Protocol — Bun Test Suites (283 tests across 69 suites)
+## 3. Repository Scripts & MCP Protocol — Bun Test Suites (286 tests across 69 suites)
 
 ### Repository Tooling & Automation Suites
 
@@ -477,7 +477,7 @@
 | npm-wrapper                   | `scripts/tests/npm-wrapper.test.ts`            | 3 tests    | PASS   |
 | VSIX Packaging Pipeline       | `scripts/tests/package-vscode.test.ts`         | 5 tests    | PASS   |
 | populate-gitea-portal         | `scripts/tests/populate-gitea-portal.test.ts`  | 5 tests    | PASS   |
-| publish-cargo                 | `scripts/tests/publish-cargo.test.ts`          | 9 tests    | PASS   |
+| publish-cargo                 | `scripts/tests/publish-cargo.test.ts`          | 12 tests   | PASS   |
 | publish-npm                   | `scripts/tests/publish-npm.test.ts`            | 2 tests    | PASS   |
 | publish-release               | `scripts/tests/publish-release.test.ts`        | 9 tests    | PASS   |
 | record-demos                  | `scripts/tests/record-demos.test.ts`           | 3 tests    | PASS   |

@@ -233,13 +233,34 @@ jobs:
 
   publish-container:
     name: Publish Container to Private VCS Registry
-    runs-on: ubuntu-latest-12-cores
-    timeout-minutes: 25
+    needs: [build-binaries]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Source Code
         uses: self:gt-dev/actions/checkout@v1
         with:
           fetch-depth: 1
+
+      - name: Download Prebuilt Linux Release Archive
+        uses: self:gt-dev/actions/download-artifact@v1
+        with:
+          name: cddm-linux-amd64-archive
+          path: ./downloaded-linux
+
+      - name: Extract Prebuilt Linux Binaries for Container Context
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ./dist-container
+          ARCHIVE="$(find ./downloaded-linux -type f -name '*.tar.gz' | head -n 1)"
+          if [ -z "${ARCHIVE}" ]; then
+            echo "::error::Prebuilt Linux release archive (*.tar.gz) not found in ./downloaded-linux."
+            exit 1
+          fi
+          tar -xzf "${ARCHIVE}" -C ./dist-container
+          chmod +x ./dist-container/cddm ./dist-container/cddm-mcp ./dist-container/cddm-lsp
+          ls -la ./dist-container
 
       - name: Resolve Container Registry & Image Tags
         id: meta
@@ -273,8 +294,8 @@ jobs:
       - name: Build and Push Release Container (Native DinD BuildKit)
         uses: self:gt-dev/actions/docker-build-push@v1
         with:
-          context: .
-          file: ./Dockerfile
+          context: ./dist-container
+          file: ./Dockerfile.release
           push: "true"
           tags: ${{ steps.meta.outputs.tags }}
           registry: ${{ steps.meta.outputs.registry }}

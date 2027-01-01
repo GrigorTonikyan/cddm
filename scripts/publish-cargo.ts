@@ -39,6 +39,42 @@ export {
   type WorkspaceCrate,
 };
 
+export const DEFAULT_PUBLISH_MAX_ATTEMPTS = 3;
+export const DEFAULT_PUBLISH_RETRY_BASE_MS = 5000;
+
+const PERMANENT_CARGO_PUBLISH_ERROR_PATTERNS = [
+  "already exists",
+  "authenticated registries require a credential-provider",
+  "no matching package",
+  "failed to verify package tarball",
+  "error[e",
+] as const;
+
+const TRANSIENT_CARGO_PUBLISH_ERROR_PATTERNS = [
+  "got 401",
+  "got 429",
+  "got 500",
+  "got 502",
+  "got 503",
+  "got 504",
+  "502 bad gateway",
+  "503 service unavailable",
+  "504 gateway timeout",
+  "[28]",
+  "timeout was reached",
+  "operation too slow",
+  "connection reset by peer",
+  "econnreset",
+  "etimedout",
+  "too many clients already",
+  "failed to authenticate user",
+] as const;
+
+export interface CargoSpawnResult {
+  exitCode: number;
+  output: string;
+}
+
 export interface CargoPublishOptions {
   host: string;
   owner: string;
@@ -52,6 +88,49 @@ export interface CargoPublishOptions {
   noVerify: boolean;
   pollAttempts: number;
   pollIntervalMs: number;
+  publishMaxAttempts?: number;
+  publishRetryBaseMs?: number;
+  spawnCargoPublish?: (cmd: string[], cwd: string, env: Record<string, string>) => CargoSpawnResult;
+  sleepFn?: (ms: number) => Promise<void>;
+  checkPublishedFn?: (crateName: WorkspaceCrate) => Promise<boolean>;
+}
+
+/**
+ * Classifies whether a `cargo publish` failure output is transient and safe to retry.
+ */
+export function isTransientCargoPublishError(output: string): boolean {
+  const lower = output.toLowerCase();
+  for (const permanent of PERMANENT_CARGO_PUBLISH_ERROR_PATTERNS) {
+    if (lower.includes(permanent)) {
+      return false;
+    }
+  }
+  return TRANSIENT_CARGO_PUBLISH_ERROR_PATTERNS.some((pat) => lower.includes(pat));
+}
+
+function defaultSpawnCargoPublish(
+  cmd: string[],
+  cwd: string,
+  env: Record<string, string>,
+): CargoSpawnResult {
+  const proc = Bun.spawnSync(cmd, {
+    cwd,
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const stdoutText = proc.stdout.toString();
+  const stderrText = proc.stderr.toString();
+  if (stdoutText) {
+    process.stdout.write(stdoutText);
+  }
+  if (stderrText) {
+    process.stderr.write(stderrText);
+  }
+  return {
+    exitCode: proc.exitCode ?? 1,
+    output: `${stdoutText}\n${stderrText}`,
+  };
 }
 
 export interface CargoPublishResult {
@@ -100,6 +179,7 @@ export function buildCargoPublishEnv(
   const envReg = options.registry.toUpperCase().replace(/[^A-Z0-9]/g, "_");
   env[`CARGO_REGISTRIES_${envReg}_INDEX`] =
     options.indexUrl || buildCargoRegistryIndexUrl(options.host, options.owner);
+  env[`CARGO_REGISTRIES_${envReg}_CREDENTIAL_PROVIDER`] = "cargo:token";
   if (options.token) {
     env[`CARGO_REGISTRIES_${envReg}_TOKEN`] = formatCargoAuthToken(options.token, options.registry);
   }
@@ -268,14 +348,14 @@ export async function runCargoPublishPipeline(
     : injectWorkspaceDependencyRegistry(originalCargoToml, options.registry);
   const env = buildCargoPublishEnv(options);
 
-  try {
-    if (!cratesIo && patchedCargoToml !== originalCargoToml) {
-      writeFileSync(cargoTomlPath, patchedCargoToml, "utf-8");
-    }
-
-    for (let idx = 0; idx < options.crates.length; idx++) {
-      const crateName = options.crates[idx]!;
-      const alreadyPublished = await isCrateVersionPublished({
+  const maxAttempts = options.publishMaxAttempts ?? DEFAULT_PUBLISH_MAX_ATTEMPTS;
+  const retryBaseMs = options.publishRetryBaseMs ?? DEFAULT_PUBLISH_RETRY_BASE_MS;
+  const spawnPublish = options.spawnCargoPublish ?? defaultSpawnCargoPublish;
+  const sleep = options.sleepFn ?? ((ms: number) => Bun.sleep(ms));
+  const checkPublished =
+    options.checkPublishedFn ??
+    ((crateName: WorkspaceCrate) =>
+      isCrateVersionPublished({
         registry: options.registry,
         host: options.host,
         owner: options.owner,
@@ -283,7 +363,16 @@ export async function runCargoPublishPipeline(
         version: options.version,
         token: options.token,
         indexUrl: options.indexUrl,
-      });
+      }));
+
+  try {
+    if (!cratesIo && patchedCargoToml !== originalCargoToml) {
+      writeFileSync(cargoTomlPath, patchedCargoToml, "utf-8");
+    }
+
+    for (let idx = 0; idx < options.crates.length; idx++) {
+      const crateName = options.crates[idx]!;
+      const alreadyPublished = await checkPublished(crateName);
       if (alreadyPublished) {
         console.log(
           `\x1b[33m[SKIP] ${crateName} v${options.version} already exists in ${options.registry}\x1b[0m`,
@@ -293,21 +382,39 @@ export async function runCargoPublishPipeline(
       }
 
       const cmd = buildCargoPublishCommand(crateName, options.registry, options.noVerify);
-      console.log(`\x1b[36m--> Publishing ${crateName} v${options.version}...\x1b[0m`);
-      const proc = Bun.spawnSync(cmd, {
-        cwd: options.workspaceRoot,
-        env,
-        stdout: "inherit",
-        stderr: "inherit",
-      });
-
-      if (proc.exitCode !== 0) {
+      let publishedAfterFailure = false;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        console.log(
+          `\x1b[36m--> Publishing ${crateName} v${options.version} (attempt ${attempt}/${maxAttempts})...\x1b[0m`,
+        );
+        const res = spawnPublish(cmd, options.workspaceRoot, env);
+        if (res.exitCode === 0) {
+          break;
+        }
+        const liveNow = await checkPublished(crateName);
+        if (liveNow) {
+          console.log(
+            `\x1b[33m[OK] Verified ${crateName} v${options.version} is live in ${options.registry} despite exit code ${res.exitCode}.\x1b[0m`,
+          );
+          publishedAfterFailure = true;
+          break;
+        }
+        if (attempt < maxAttempts && isTransientCargoPublishError(res.output)) {
+          const delayMs = retryBaseMs * 2 ** (attempt - 1);
+          console.warn(
+            `\x1b[33m[WARN] Transient cargo publish failure for ${crateName} v${options.version} (exit code ${res.exitCode}); retrying in ${delayMs}ms...\x1b[0m`,
+          );
+          await sleep(delayMs);
+          continue;
+        }
         throw new Error(
-          `cargo publish failed for ${crateName} v${options.version} (exit code ${proc.exitCode})`,
+          `cargo publish failed for ${crateName} v${options.version} (exit code ${res.exitCode})`,
         );
       }
 
-      console.log(`\x1b[32m[OK] Published ${crateName} v${options.version}\x1b[0m`);
+      if (!publishedAfterFailure) {
+        console.log(`\x1b[32m[OK] Published ${crateName} v${options.version}\x1b[0m`);
+      }
       results.push({ crateName, status: "published" });
 
       if (idx < options.crates.length - 1) {
