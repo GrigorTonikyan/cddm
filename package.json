@@ -54,14 +54,14 @@
     "publish:cargo": "bun scripts/publish-cargo.ts"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.3.0",
-    "@commitlint/config-conventional": "^21.3.0",
-    "@commitlint/types": "^21.3.0",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@commitlint/types": "21.3.0",
     "@playwright/test": "1.66.1",
-    "@types/bun": "^1.5.0",
-    "@types/node": "^26.6.12",
+    "@types/bun": "1.5.0",
+    "@types/node": "26.6.12",
     "jsdom": "31.3.0",
-    "typescript": "^7.1.2",
+    "typescript": "7.1.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vite-plus": "1.12.0"
   },
